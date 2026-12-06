@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { loadAppData, createMatch as insertMatch, updateMatchEntry, updateMatchStatus, savePlayer as persistPlayer, deactivatePlayer as persistPlayerDeactivation, submitGroupRequest as insertGroupRequest, reviewGroupRequest as persistRequestReview } from './lib/data'
+import { loadAppData, createMatch as insertMatch, updateMatchEntry, updateMatchStatus, savePlayer as persistPlayer, deactivatePlayer as persistPlayerDeactivation, submitGroupRequest as insertGroupRequest, createGroup as insertGroup, reviewGroupRequest as persistRequestReview } from './lib/data'
 import { isSupabaseConfigured } from './lib/supabase'
 import './App.css'
 
@@ -283,10 +283,26 @@ function App({ session, signOut }) {
   async function submitGroupRequest(requestDetails) {
     const normalizedName = requestDetails.name.trim().toLocaleLowerCase('pt-BR')
     const groupExists = groups.some((item) => item.name.toLocaleLowerCase('pt-BR') === normalizedName)
-    const requestExists = groupRequests.some((request) => request.status === 'pending' && request.name.toLocaleLowerCase('pt-BR') === normalizedName)
-    if (!isPlatformAdmin && managedGroups.length > 0) return 'Você já administra um grupo. Fale com Calif se precisar de outro.'
-    if (groupRequests.some((request) => request.requesterId === currentUserId && request.status === 'pending')) return 'Você já tem uma solicitação aguardando aprovação.'
-    if (groupExists || requestExists) return 'Já existe um grupo ou uma solicitação pendente com esse nome.'
+    const conflictingRequest = groupRequests.find((request) =>
+      request.status === 'pending' && request.name.toLocaleLowerCase('pt-BR') === normalizedName,
+    )
+    if (!isPlatformAdmin && managedGroups.length > 0) return 'Você já administra um grupo. Fale com o administrador global se precisar de outro.'
+    if (groupExists || (conflictingRequest && conflictingRequest.requesterId !== currentUserId)) {
+      return 'Já existe um grupo ou uma solicitação pendente com esse nome.'
+    }
+
+    if (isPlatformAdmin) {
+      return runDatabaseAction(async () => {
+        const newGroupId = await insertGroup(requestDetails)
+        setSelectedGroupId(newGroupId)
+        setActivePage('group-home')
+        setRequestDialogOpen(false)
+      })
+    }
+
+    if (groupRequests.some((request) => request.requesterId === currentUserId && request.status === 'pending')) {
+      return 'Você já tem uma solicitação aguardando aprovação.'
+    }
 
     return runDatabaseAction(async () => {
       await insertGroupRequest(currentUserId, requestDetails)
@@ -427,7 +443,7 @@ function App({ session, signOut }) {
           )}
         </div>
 
-        {isRequestDialogOpen && <GroupRequestDialog onClose={() => setRequestDialogOpen(false)} onSubmit={submitGroupRequest} />}
+        {isRequestDialogOpen && <GroupRequestDialog isPlatformAdmin={isPlatformAdmin} onClose={() => setRequestDialogOpen(false)} onSubmit={submitGroupRequest} />}
         {isMatchDialogOpen && (
           <MatchDialog
             group={group}
@@ -538,13 +554,13 @@ function GroupsHub({ managedGroups, memberGroups, isPlatformAdmin, requests, cur
         </button>
       </section>
       <section className="group-request-box">
-        <div><span className="eyebrow">QUER CRIAR UM GRUPO?</span><p>Envie os dados do novo grupo. Calif vai analisar e aprovar a solicitação.</p></div>
-        <button className="primary-button" onClick={onOpenRequest} type="button"><Icon name="plus" size={17} /> Solicitar criação</button>
+        <div><span className="eyebrow">{isPlatformAdmin ? 'ADMINISTRADOR GLOBAL' : 'QUER CRIAR UM GRUPO?'}</span><p>{isPlatformAdmin ? 'Cadastre o grupo diretamente. Você será adicionado como administrador e jogador.' : 'Envie os dados do novo grupo para aprovação do administrador global.'}</p></div>
+        <button className="primary-button" onClick={onOpenRequest} type="button"><Icon name="plus" size={17} /> {isPlatformAdmin ? 'Criar grupo' : 'Solicitar criação'}</button>
       </section>
       {myRequests.map((request) => (
         <section className="panel request-status-card" key={request.id}>
           <div><span className="eyebrow">SOLICITAÇÃO DE GRUPO</span><h2>{request.name}</h2><p>Solicitada por você · {request.weekday} às {request.time}</p></div>
-          <span className={`request-status request-${request.status}`}>{request.status === 'pending' ? 'Aguardando Calif' : request.status === 'approved' ? 'Aprovada' : 'Recusada'}</span>
+          <span className={`request-status request-${request.status}`}>{request.status === 'pending' ? 'Aguardando aprovação' : request.status === 'approved' ? 'Aprovada' : 'Recusada'}</span>
         </section>
       ))}
       {isPlatformAdmin && pendingRequests.length > 0 && (
@@ -555,7 +571,7 @@ function GroupsHub({ managedGroups, memberGroups, isPlatformAdmin, requests, cur
               <div><strong>{request.name}</strong><p>Solicitado por {request.requesterName} · {request.weekday}, {request.time}{request.location ? ` · ${request.location}` : ''}</p></div>
               {request.requesterId !== currentUserId
                 ? <div className="approval-actions"><button className="reject-button" onClick={() => onReview(request.id, false)} type="button">Recusar</button><button className="approve-button" onClick={() => onReview(request.id, true)} type="button">Aprovar grupo</button></div>
-                : <span className="self-approval-note">Você não pode aprovar sua própria solicitação.</span>}
+                : <span className="self-approval-note">Esta é sua solicitação; use “Criar grupo” para cadastrá-la diretamente.</span>}
             </div>
           ))}
         </details>
@@ -899,7 +915,7 @@ function EmptyState({ title, actionLabel, onAction }) {
   return <section className="panel empty-state"><span className="stat-icon lavender"><Icon name="calendar" size={20} /></span><h2>{title}</h2>{actionLabel && onAction && <button className="outline-button" onClick={onAction} type="button">{actionLabel}</button>}</section>
 }
 
-function GroupRequestDialog({ onClose, onSubmit }) {
+function GroupRequestDialog({ isPlatformAdmin, onClose, onSubmit }) {
   const [error, setError] = useState('')
   async function submit(event) {
     event.preventDefault()
@@ -910,14 +926,14 @@ function GroupRequestDialog({ onClose, onSubmit }) {
   return (
     <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section aria-labelledby="request-group-title" aria-modal="true" className="create-dialog" role="dialog">
-        <div className="dialog-heading"><div><span className="eyebrow">PEDIDO PARA CALIF</span><h2 id="request-group-title">Solicitar novo grupo</h2></div><button aria-label="Fechar" className="dialog-close" onClick={onClose} type="button">×</button></div>
-        <p>O grupo só será criado depois de aprovado pelo administrador global.</p>
+        <div className="dialog-heading"><div><span className="eyebrow">{isPlatformAdmin ? 'ADMINISTRADOR GLOBAL' : 'PEDIDO PARA O ADMINISTRADOR GLOBAL'}</span><h2 id="request-group-title">{isPlatformAdmin ? 'Criar novo grupo' : 'Solicitar novo grupo'}</h2></div><button aria-label="Fechar" className="dialog-close" onClick={onClose} type="button">×</button></div>
+        <p>{isPlatformAdmin ? 'O grupo será criado imediatamente e você será seu administrador e jogador.' : 'O grupo só será criado depois de aprovado pelo administrador global.'}</p>
         <form onSubmit={submit}>
           <label>Nome do grupo<input autoFocus maxLength="80" name="name" placeholder="Ex.: Baba do Parque" required /></label>
           <div className="dialog-form-row"><label>Dia<select defaultValue="Todo domingo" name="weekday"><option>Todo domingo</option><option>Toda segunda-feira</option><option>Toda terça-feira</option><option>Toda quarta-feira</option><option>Toda quinta-feira</option><option>Toda sexta-feira</option><option>Todo sábado</option><option>Data variável</option></select></label><label>Horário<input defaultValue="06:30" name="time" required type="time" /></label></div>
           <label>Local<input maxLength="100" name="location" placeholder="Opcional" /></label>
           {error && <p className="form-error" role="alert">{error}</p>}
-          <div className="dialog-actions"><button className="cancel-button" onClick={onClose} type="button">Cancelar</button><button className="primary-button" type="submit">Enviar solicitação</button></div>
+          <div className="dialog-actions"><button className="cancel-button" onClick={onClose} type="button">Cancelar</button><button className="primary-button" type="submit">{isPlatformAdmin ? 'Criar grupo' : 'Enviar solicitação'}</button></div>
         </form>
       </section>
     </div>

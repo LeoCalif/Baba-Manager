@@ -161,6 +161,17 @@ export async function submitGroupRequest(userId, details) {
   if (error) throw error
 }
 
+export async function createGroup(details) {
+  const { data, error } = await supabase.rpc('create_group', {
+    p_name: details.name.trim(),
+    p_weekday: details.weekday,
+    p_time: details.time,
+    p_location: details.location.trim(),
+  })
+  if (error) throw error
+  return data
+}
+
 export async function reviewGroupRequest(requestId, approved) {
   if (approved) {
     const { error } = await supabase.rpc('approve_group_request', { request_id: requestId })
