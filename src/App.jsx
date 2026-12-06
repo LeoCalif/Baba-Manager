@@ -836,14 +836,45 @@ function MatchEventRow({ entry, index, canEdit, onUpdate }) {
     <div className="match-event-row">
       <span className={`avatar avatar-${avatarColors[index % avatarColors.length]}`}>{entry.playerName.trim().split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span>
       <span className="match-event-player"><strong>{entry.playerName}</strong><small>{entry.role === 'goalkeeper' ? 'Goleiro' : 'Jogador'}{entry.attendance ? ' · Presente' : ''}</small></span>
-      <label className="team-select-label"><span>Time</span><select aria-label={`Time de ${entry.playerName}`} disabled={!canEdit} onChange={(event) => onUpdate({ team: event.target.value })} value={entry.team}><option value="">Não definido</option><option value="Time A">Time A</option><option value="Time B">Time B</option><option value="Reserva">Reserva</option></select></label>
+      <label className="team-select-label"><span>Time</span><select aria-label={`Time de ${entry.playerName}`} disabled={!canEdit} onChange={(event) => onUpdate({ team: event.target.value })} value={entry.team}><option value="">Não definido</option><option value="Time 1">Time 1</option><option value="Time 2">Time 2</option><option value="Time 3">Time 3</option><option value="Time 4">Time 4</option><option value="Reserva">Reserva</option></select></label>
       <button aria-label={`${entry.attendance ? 'Desmarcar presença de' : 'Marcar presença de'} ${entry.playerName}`} className={`attendance-toggle ${entry.attendance ? 'is-present' : ''}`} disabled={!canEdit} onClick={() => onUpdate({ attendance: !entry.attendance })} type="button"><Icon name={entry.attendance ? 'check' : 'plus'} size={15} /><span>{entry.attendance ? 'Presente' : 'Presença'}</span></button>
       <div className="event-controls">
-        <button aria-label={`Adicionar gol para ${entry.playerName}`} className="event-button goal-event" disabled={!canEdit || !entry.attendance} onClick={() => onUpdate({ goals: entry.goals + 1 })} type="button"><Icon name="goal" size={17} /><b>{entry.goals}</b></button>
-        <button aria-label={`Adicionar amarelo a ${entry.playerName}`} className="event-button yellow-event" disabled={!canEdit || !entry.attendance} onClick={() => onUpdate({ yellowCards: entry.yellowCards + 1 })} type="button"><span className="mini-card yellow-card" /><b>{entry.yellowCards}</b></button>
-        <button aria-label={`Adicionar vermelho a ${entry.playerName}`} className="event-button red-event" disabled={!canEdit || !entry.attendance} onClick={() => onUpdate({ redCards: entry.redCards + 1 })} type="button"><span className="mini-card red-card" /><b>{entry.redCards}</b></button>
+        <GoalCountControl key={entry.goals} entry={entry} canEdit={canEdit && entry.attendance} onUpdate={onUpdate} />
+        <button aria-label={`Adicionar amarelo a ${entry.playerName}`} className="event-button yellow-event" disabled={!canEdit || !entry.attendance || entry.yellowCards >= 2} onClick={() => onUpdate({ yellowCards: entry.yellowCards + 1 })} title="Máximo de 2 cartões amarelos por partida" type="button"><span className="mini-card yellow-card" /><b>{entry.yellowCards}</b></button>
+        <button aria-label={`Adicionar vermelho a ${entry.playerName}`} className="event-button red-event" disabled={!canEdit || !entry.attendance || entry.redCards >= 1} onClick={() => onUpdate({ redCards: entry.redCards + 1 })} title="Máximo de 1 cartão vermelho por partida" type="button"><span className="mini-card red-card" /><b>{entry.redCards}</b></button>
       </div>
     </div>
+  )
+}
+
+function GoalCountControl({ entry, canEdit, onUpdate }) {
+  const [goalsInput, setGoalsInput] = useState(String(entry.goals))
+
+  async function saveGoals() {
+    const goals = Number(goalsInput)
+    if (!Number.isSafeInteger(goals) || goals < 0) {
+      setGoalsInput(String(entry.goals))
+      return
+    }
+    if (goals === entry.goals) return
+    const error = await onUpdate({ goals })
+    if (error) setGoalsInput(String(entry.goals))
+  }
+
+  function addGoal() {
+    const currentGoals = Number(goalsInput)
+    const goals = Number.isSafeInteger(currentGoals) && currentGoals >= 0
+      ? currentGoals + 1
+      : entry.goals + 1
+    setGoalsInput(String(goals))
+    onUpdate({ goals })
+  }
+
+  return (
+    <>
+      <button aria-label={`Adicionar gol para ${entry.playerName}`} className="event-button goal-event" disabled={!canEdit} onClick={addGoal} type="button"><Icon name="goal" size={17} /></button>
+      <input aria-label={`Quantidade de gols de ${entry.playerName}`} className="goal-count-input" disabled={!canEdit} min="0" onBlur={saveGoals} onChange={(event) => setGoalsInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }} step="1" type="number" value={goalsInput} />
+    </>
   )
 }
 

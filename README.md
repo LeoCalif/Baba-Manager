@@ -21,12 +21,13 @@ O aplicativo começa sem grupos, jogadores, partidas ou contas demonstrativas. C
 - **Grupos:** caminhos separados para grupos gerenciados e grupos em que o usuário é jogador. Administradores globais criam grupos diretamente; pedidos de outros usuários aguardam aprovação. Solicitantes podem cancelar pedidos pendentes, e administradores globais podem excluí-los.
 - **Agenda automática:** a interface cria e persiste uma partida quando o horário recorrente chega enquanto o app de um administrador está aberto. A execução com o app fechado requer configurar o agendador no backend.
 - **Dentro de cada grupo:** resumo, histórico de partidas, elenco e estatísticas com filtros geral, por mês ou por data.
-- **Partida:** registro de equipes, presença, gols e cartões; eventos ficam bloqueados para quem não administra o grupo e entram nas estatísticas somente após finalizar a partida.
+- **Partida:** registro de presença e equipes (Times 1 a 4 ou Reserva), gols com ajuste manual da quantidade e cartões; cada jogador pode receber até dois amarelos e um vermelho por partida. Eventos ficam bloqueados para quem não administra o grupo e entram nas estatísticas somente após finalizar a partida.
 - **Elenco:** o administrador pode adicionar, renomear e desativar jogadores. Os registros históricos permanecem associados ao cadastro.
 
 ## Regras de negócio confirmadas
 
 - Um grupo pode ter **no máximo uma partida por data**, garantido pela constraint `UNIQUE (group_id, match_date)`.
+- Cada jogador pode registrar no máximo **dois cartões amarelos e um vermelho por partida**.
 - A agenda semanal usa o horário local do dispositivo. A criação pelo navegador ocorre enquanto o app de um administrador está aberto; não há execução em segundo plano. Grupos com data variável continuam exigindo registro manual.
 - Administradores de grupo são uma relação entre usuário e grupo, permitindo vários administradores no mesmo grupo.
 - Um administrador de grupo pode gerenciar um grupo; administradores globais não têm limite de grupos administrados.
@@ -37,7 +38,7 @@ O aplicativo começa sem grupos, jogadores, partidas ou contas demonstrativas. C
 
 O cliente Supabase e a tela de autenticação estão configurados. A chave usada é pública (`publishable key`) e nunca deve ser substituída pela `service_role`.
 
-1. A migration inicial já foi aplicada. Execute, em ordem, as migrations `20261206193000_lock_profile_privileges.sql`, `20261206200000_rls_and_request_limits.sql`, `20261206210000_platform_admin_group_creation.sql` e `20261206223000_delete_pending_group_requests.sql` no **SQL Editor**.
+1. A migration inicial já foi aplicada. Execute, em ordem, as migrations `20261206193000_lock_profile_privileges.sql`, `20261206200000_rls_and_request_limits.sql`, `20261206210000_platform_admin_group_creation.sql`, `20261206223000_delete_pending_group_requests.sql` e `20261206233000_match_entry_limits_and_teams.sql` no **SQL Editor**.
 2. Crie sua conta pelo aplicativo e confirme o e-mail, se solicitado.
 3. Depois, no **SQL Editor**, promova somente a conta cujo e-mail você usou no cadastro. Substitua o endereço no script:
 
