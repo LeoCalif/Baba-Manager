@@ -172,6 +172,17 @@ export async function createGroup(details) {
   return data
 }
 
+export async function deletePendingGroupRequest(requestId) {
+  const { data, error } = await supabase.from('group_requests')
+    .delete()
+    .eq('id', requestId)
+    .eq('status', 'pending')
+    .select('id')
+    .maybeSingle()
+  if (error) throw error
+  if (!data) throw new Error('A solicitação não está mais pendente ou você não tem permissão para excluí-la.')
+}
+
 export async function reviewGroupRequest(requestId, approved) {
   if (approved) {
     const { error } = await supabase.rpc('approve_group_request', { request_id: requestId })

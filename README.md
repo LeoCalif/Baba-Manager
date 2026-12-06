@@ -18,7 +18,7 @@ O aplicativo começa sem grupos, jogadores, partidas ou contas demonstrativas. C
 ## Painéis implementados
 
 - **Visão geral:** cartões pessoais de grupos, gols e partidas; as listas de grupos abrem ao selecionar os respectivos cartões.
-- **Grupos:** caminhos separados para grupos gerenciados e grupos em que o usuário é jogador. Administradores globais criam grupos diretamente; pedidos de outros usuários aguardam aprovação.
+- **Grupos:** caminhos separados para grupos gerenciados e grupos em que o usuário é jogador. Administradores globais criam grupos diretamente; pedidos de outros usuários aguardam aprovação. Solicitantes podem cancelar pedidos pendentes, e administradores globais podem excluí-los.
 - **Agenda automática:** a interface cria e persiste uma partida quando o horário recorrente chega enquanto o app de um administrador está aberto. A execução com o app fechado requer configurar o agendador no backend.
 - **Dentro de cada grupo:** resumo, histórico de partidas, elenco e estatísticas com filtros geral, por mês ou por data.
 - **Partida:** registro de equipes, presença, gols e cartões; eventos ficam bloqueados para quem não administra o grupo e entram nas estatísticas somente após finalizar a partida.
@@ -37,7 +37,7 @@ O aplicativo começa sem grupos, jogadores, partidas ou contas demonstrativas. C
 
 O cliente Supabase e a tela de autenticação estão configurados. A chave usada é pública (`publishable key`) e nunca deve ser substituída pela `service_role`.
 
-1. A migration inicial já foi aplicada. Execute, em ordem, as migrations `20261206193000_lock_profile_privileges.sql`, `20261206200000_rls_and_request_limits.sql` e `20261206210000_platform_admin_group_creation.sql` no **SQL Editor**.
+1. A migration inicial já foi aplicada. Execute, em ordem, as migrations `20261206193000_lock_profile_privileges.sql`, `20261206200000_rls_and_request_limits.sql`, `20261206210000_platform_admin_group_creation.sql` e `20261206223000_delete_pending_group_requests.sql` no **SQL Editor**.
 2. Crie sua conta pelo aplicativo e confirme o e-mail, se solicitado.
 3. Depois, no **SQL Editor**, promova somente a conta cujo e-mail você usou no cadastro. Substitua o endereço no script:
 

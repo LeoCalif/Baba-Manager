@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { loadAppData, createMatch as insertMatch, updateMatchEntry, updateMatchStatus, savePlayer as persistPlayer, deactivatePlayer as persistPlayerDeactivation, submitGroupRequest as insertGroupRequest, createGroup as insertGroup, reviewGroupRequest as persistRequestReview } from './lib/data'
+import { loadAppData, createMatch as insertMatch, updateMatchEntry, updateMatchStatus, savePlayer as persistPlayer, deactivatePlayer as persistPlayerDeactivation, submitGroupRequest as insertGroupRequest, createGroup as insertGroup, deletePendingGroupRequest as removePendingGroupRequest, reviewGroupRequest as persistRequestReview } from './lib/data'
 import { isSupabaseConfigured } from './lib/supabase'
 import './App.css'
 
@@ -316,6 +316,13 @@ function App({ session, signOut }) {
     return runDatabaseAction(() => persistRequestReview(requestId, approved))
   }
 
+  function deleteGroupRequest(requestId) {
+    const request = groupRequests.find((item) => item.id === requestId)
+    if (!request || request.status !== 'pending') return 'A solicitação não está mais pendente.'
+    if (request.requesterId !== currentUserId && !isPlatformAdmin) return 'Você não tem permissão para excluir esta solicitação.'
+    return runDatabaseAction(() => removePendingGroupRequest(requestId))
+  }
+
   const userMatches = matches.filter((match) => match.status === 'finished' && match.players.some((player) => player.profileId === currentUserId && player.attendance))
   const userStatistics = aggregateStatistics(userMatches)
   const userStats = [...userStatistics.byPlayer.values()].find((player) => player.profileId === currentUserId) ?? getEmptyStatistics()
@@ -389,6 +396,7 @@ function App({ session, signOut }) {
               onOpenRequest={() => setRequestDialogOpen(true)}
               onOpenList={navigateTo}
               onReview={reviewGroupRequest}
+              onDeleteRequest={deleteGroupRequest}
             />
           )}
           {!isLoading && !loadError && activePage === 'group-list-managed' && <GroupList groups={managedGroups} heading="Grupos que você gerencia" role="Administrador" onBack={() => navigateTo('groups')} onOpen={openGroup} />}
@@ -527,9 +535,23 @@ function PersonalOverview({ userName, isPlatformAdmin, managedGroups, memberGrou
   )
 }
 
-function GroupsHub({ managedGroups, memberGroups, isPlatformAdmin, requests, currentUserId, onOpenRequest, onOpenList, onReview }) {
+function GroupsHub({ managedGroups, memberGroups, isPlatformAdmin, requests, currentUserId, onOpenRequest, onOpenList, onReview, onDeleteRequest }) {
+  const [requestToDelete, setRequestToDelete] = useState(null)
+  const [deleteError, setDeleteError] = useState('')
   const myRequests = requests.filter((request) => request.requesterId === currentUserId)
   const pendingRequests = requests.filter((request) => request.status === 'pending')
+
+  async function confirmRequestDeletion() {
+    if (!requestToDelete) return
+    const message = await onDeleteRequest(requestToDelete.id)
+    if (message) {
+      setDeleteError(message)
+      return
+    }
+    setRequestToDelete(null)
+    setDeleteError('')
+  }
+
   return (
     <>
       <PageHeading
@@ -560,7 +582,10 @@ function GroupsHub({ managedGroups, memberGroups, isPlatformAdmin, requests, cur
       {myRequests.map((request) => (
         <section className="panel request-status-card" key={request.id}>
           <div><span className="eyebrow">SOLICITAÇÃO DE GRUPO</span><h2>{request.name}</h2><p>Solicitada por você · {request.weekday} às {request.time}</p></div>
-          <span className={`request-status request-${request.status}`}>{request.status === 'pending' ? 'Aguardando aprovação' : request.status === 'approved' ? 'Aprovada' : 'Recusada'}</span>
+          <div className="request-status-actions">
+            <span className={`request-status request-${request.status}`}>{request.status === 'pending' ? 'Aguardando aprovação' : request.status === 'approved' ? 'Aprovada' : 'Recusada'}</span>
+            {request.status === 'pending' && <button className="reject-button" onClick={() => { setDeleteError(''); setRequestToDelete(request) }} type="button">Cancelar solicitação</button>}
+          </div>
         </section>
       ))}
       {isPlatformAdmin && pendingRequests.length > 0 && (
@@ -570,13 +595,23 @@ function GroupsHub({ managedGroups, memberGroups, isPlatformAdmin, requests, cur
             <div className="approval-request" key={request.id}>
               <div><strong>{request.name}</strong><p>Solicitado por {request.requesterName} · {request.weekday}, {request.time}{request.location ? ` · ${request.location}` : ''}</p></div>
               {request.requesterId !== currentUserId
-                ? <div className="approval-actions"><button className="reject-button" onClick={() => onReview(request.id, false)} type="button">Recusar</button><button className="approve-button" onClick={() => onReview(request.id, true)} type="button">Aprovar grupo</button></div>
-                : <span className="self-approval-note">Esta é sua solicitação; use “Criar grupo” para cadastrá-la diretamente.</span>}
+                ? <div className="approval-actions"><button className="reject-button" onClick={() => onReview(request.id, false)} type="button">Recusar</button><button className="approve-button" onClick={() => onReview(request.id, true)} type="button">Aprovar grupo</button><button className="danger-button" onClick={() => { setDeleteError(''); setRequestToDelete(request) }} type="button">Excluir</button></div>
+                : <div className="approval-actions"><span className="self-approval-note">Esta é sua solicitação.</span><button className="danger-button" onClick={() => { setDeleteError(''); setRequestToDelete(request) }} type="button">Excluir</button></div>}
             </div>
           ))}
         </details>
       )}
       <p className="prototype-note">Administradores globais podem aprovar vários grupos. Não há limite de grupos por administrador global.</p>
+      {requestToDelete && (
+        <ConfirmDialog
+          title={requestToDelete.requesterId === currentUserId ? 'Cancelar esta solicitação?' : `Excluir solicitação de ${requestToDelete.requesterName}?`}
+          description="A solicitação pendente será excluída permanentemente e não poderá mais ser aprovada."
+          confirmLabel={requestToDelete.requesterId === currentUserId ? 'Cancelar solicitação' : 'Excluir solicitação'}
+          error={deleteError}
+          onCancel={() => { setRequestToDelete(null); setDeleteError('') }}
+          onConfirm={confirmRequestDeletion}
+        />
+      )}
     </>
   )
 }
@@ -940,12 +975,13 @@ function GroupRequestDialog({ isPlatformAdmin, onClose, onSubmit }) {
   )
 }
 
-function ConfirmDialog({ title, description, confirmLabel, onCancel, onConfirm }) {
+function ConfirmDialog({ title, description, confirmLabel, error, onCancel, onConfirm }) {
   return (
     <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel() }}>
       <section aria-modal="true" className="create-dialog" role="dialog">
         <div className="dialog-heading"><div><span className="eyebrow">CONFIRMAR AÇÃO</span><h2>{title}</h2></div><button aria-label="Fechar" className="dialog-close" onClick={onCancel} type="button">×</button></div>
         <p>{description}</p>
+        {error && <p className="form-error" role="alert">{error}</p>}
         <div className="dialog-actions"><button className="cancel-button" onClick={onCancel} type="button">Cancelar</button><button className="danger-button" onClick={onConfirm} type="button">{confirmLabel}</button></div>
       </section>
     </div>

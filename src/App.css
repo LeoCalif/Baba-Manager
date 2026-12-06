@@ -2652,6 +2652,12 @@ button {
   font-weight: 700;
 }
 
+.request-status-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
 .request-pending {
   color: #8c6637;
   background: #fbf3e7;
@@ -3492,6 +3498,10 @@ button {
   .request-status-card {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .request-status-actions {
+    flex-wrap: wrap;
   }
 
   .group-request-box .primary-button {
