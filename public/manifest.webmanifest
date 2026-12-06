@@ -1,0 +1,18 @@
+{
+  "name": "KLIF Baba Manager",
+  "short_name": "Baba Manager",
+  "description": "Organize as partidas e o elenco do seu baba.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f5fa",
+  "theme_color": "#17121e",
+  "icons": [
+    {
+      "src": "/klif-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
