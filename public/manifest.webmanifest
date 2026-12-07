@@ -1,18 +1,33 @@
 {
+  "id": "/",
   "name": "KLIF Baba Manager",
   "short_name": "Baba Manager",
-  "description": "Organize as partidas e o elenco do seu baba.",
+  "description": "Organize as partidas, sorteios de times e o elenco do seu baba.",
   "lang": "pt-BR",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#f7f5fa",
   "theme_color": "#17121e",
   "icons": [
     {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
       "src": "/klif-mark.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

@@ -1,5 +1,37 @@
 import { useCallback, useEffect, useState } from 'react'
-import { loadAppData, createMatch as insertMatch, updateMatchEntry, updateMatchStatus, savePlayer as persistPlayer, deactivatePlayer as persistPlayerDeactivation, submitGroupRequest as insertGroupRequest, createGroup as insertGroup, deletePendingGroupRequest as removePendingGroupRequest, reviewGroupRequest as persistRequestReview } from './lib/data'
+import MatchDrawSection from './components/MatchDrawSection'
+import PwaInstallDialog from './components/PwaInstallDialog'
+import {
+  PLAYER_POSITIONS,
+  calculateAgeFromBirthDate,
+  getPositionLabel,
+  getPositionShort,
+} from './lib/constants'
+import {
+  cancelMatch as cancelMatchRpc,
+  confirmMatchDraw as confirmMatchDrawRpc,
+  createGroup as insertGroup,
+  createMatch as insertMatch,
+  deactivatePlayer as persistPlayerDeactivation,
+  deletePendingGroupRequest as removePendingGroupRequest,
+  finishMatch as finishMatchRpc,
+  loadAppData,
+  registerCard as registerCardRpc,
+  registerGoal as registerGoalRpc,
+  removeCard as removeCardRpc,
+  removeGoal as removeGoalRpc,
+  removeLastCard as removeLastCardRpc,
+  removeLastGoal as removeLastGoalRpc,
+  reviewGroupRequest as persistRequestReview,
+  savePlayer as persistPlayer,
+  setMatchAttendance as setMatchAttendanceRpc,
+  setPlayerActive as persistPlayerActivation,
+  setPlayerGoals as setPlayerGoalsRpc,
+  startMatch as startMatchRpc,
+  submitGroupRequest as insertGroupRequest,
+  updateMatchRoster as persistMatchRoster,
+  updateProfile as persistProfile,
+} from './lib/data'
 import { isSupabaseConfigured } from './lib/supabase'
 import './App.css'
 
@@ -45,6 +77,11 @@ function formatDate(dateString, options = { weekday: 'long', day: 'numeric', mon
   return new Intl.DateTimeFormat('pt-BR', options).format(new Date(`${dateString}T12:00:00`))
 }
 
+function formatEventTime(isoString) {
+  if (!isoString) return ''
+  return new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(isoString))
+}
+
 function getEmptyStatistics() {
   return { matches: 0, goals: 0, yellowCards: 0, redCards: 0 }
 }
@@ -75,6 +112,27 @@ function aggregateStatistics(matches) {
   }
 
   return { byPlayer, finishedMatches }
+}
+
+function buildGroupStatsMap(group, matches, groupPlayerStats, filterMode) {
+  if (filterMode === 'all' && groupPlayerStats.length > 0) {
+    const map = new Map()
+    for (const row of groupPlayerStats) {
+      if (row.group_id !== group.id) continue
+      map.set(row.player_id, {
+        playerId: row.player_id,
+        profileId: row.profile_id,
+        name: row.player_name,
+        matches: row.matches_played,
+        goals: row.goals_count,
+        yellowCards: row.yellow_cards_count,
+        redCards: row.red_cards_count,
+      })
+    }
+    const finishedMatches = matches.filter((match) => match.status === 'finished').length
+    return { byPlayer: map, finishedMatches }
+  }
+  return aggregateStatistics(matches)
 }
 
 const iconPaths = {
@@ -122,11 +180,26 @@ function App({ session, signOut }) {
   const [todayDate, setTodayDate] = useState(() => toDateInputValue(new Date()))
   const [selectedMatchId, setSelectedMatchId] = useState(null)
   const [groupRequests, setGroupRequests] = useState([])
+  const [globalStats, setGlobalStats] = useState({
+    groups_count: 0,
+    matches_played: 0,
+    goals_count: 0,
+    yellow_cards_count: 0,
+    red_cards_count: 0,
+  })
+  const [groupPlayerStats, setGroupPlayerStats] = useState([])
   const [loadError, setLoadError] = useState('')
   const [actionError, setActionError] = useState('')
   const [isLoading, setLoading] = useState(true)
   const [isRequestDialogOpen, setRequestDialogOpen] = useState(false)
   const [isMatchDialogOpen, setMatchDialogOpen] = useState(false)
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true))
+  const [installPromptEvent, setInstallPromptEvent] = useState(null)
+  const [isInstalledPwa, setIsInstalledPwa] = useState(() => (
+    typeof window !== 'undefined'
+    && (window.matchMedia?.('(display-mode: standalone)').matches || window.navigator?.standalone === true)
+  ))
+  const [isInstallDialogOpen, setInstallDialogOpen] = useState(false)
 
   const currentUserId = session?.user?.id
   const activeUserName = profile?.display_name || session?.user?.email || 'Usuário'
@@ -138,6 +211,44 @@ function App({ session, signOut }) {
   const canManageGroup = group?.adminIds.includes(currentUserId) ?? false
   const currentMatch = matches.find((match) => match.id === selectedMatchId)
 
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true)
+    const handleOffline = () => setIsOnline(false)
+    const handleBeforeInstallPrompt = (event) => {
+      event.preventDefault()
+      setInstallPromptEvent(event)
+    }
+    const handleAppInstalled = () => {
+      setIsInstalledPwa(true)
+      setInstallPromptEvent(null)
+    }
+
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+    window.addEventListener('appinstalled', handleAppInstalled)
+
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+      window.removeEventListener('appinstalled', handleAppInstalled)
+    }
+  }, [])
+
+  async function triggerInstallPrompt() {
+    if (!installPromptEvent) {
+      setInstallDialogOpen(true)
+      return
+    }
+    await installPromptEvent.prompt()
+    const choice = await installPromptEvent.userChoice
+    if (choice?.outcome === 'accepted') {
+      setIsInstalledPwa(true)
+    }
+    setInstallPromptEvent(null)
+  }
+
   const refreshData = useCallback(async () => {
     if (!currentUserId) return
     const data = await loadAppData(currentUserId)
@@ -145,6 +256,8 @@ function App({ session, signOut }) {
     setGroups(data.groups)
     setMatches(data.matches)
     setGroupRequests(data.requests)
+    setGlobalStats(data.globalStats)
+    setGroupPlayerStats(data.groupPlayerStats)
     if (selectedGroupId && !data.groups.some((item) => item.id === selectedGroupId)) {
       setSelectedGroupId(data.groups[0]?.id ?? null)
     } else if (!selectedGroupId && data.groups.length) {
@@ -168,6 +281,8 @@ function App({ session, signOut }) {
         setGroups(data.groups)
         setMatches(data.matches)
         setGroupRequests(data.requests)
+        setGlobalStats(data.globalStats)
+        setGroupPlayerStats(data.groupPlayerStats)
         setSelectedGroupId((current) => current && data.groups.some((item) => item.id === current) ? current : data.groups[0]?.id ?? null)
         setLoadError('')
       } catch (error) {
@@ -213,7 +328,9 @@ function App({ session, signOut }) {
           date,
           time: item.time,
           location: item.location,
-        }))
+          teamCount: 2,
+          linePlayersPerTeam: 5,
+        }, currentUserId))
       }
     }
 
@@ -249,21 +366,22 @@ function App({ session, signOut }) {
     return mainNavigation.find((item) => item.id === activePage)?.label ?? 'Visão geral'
   }
 
+  async function saveProfile(profileDetails) {
+    if (!profileDetails.displayName.trim()) return 'Informe seu nome.'
+    return runDatabaseAction(() => persistProfile(currentUserId, profileDetails))
+  }
+
   async function createMatch(matchDetails) {
     if (groupMatches.some((match) => match.date === matchDetails.date)) {
       return 'Já existe uma partida deste grupo nessa data. Escolha outra data.'
     }
 
     return runDatabaseAction(async () => {
-      const id = await insertMatch(group, matchDetails)
+      const id = await insertMatch(group, matchDetails, currentUserId)
       setSelectedMatchId(id)
       setMatchDialogOpen(false)
       setActivePage('match-detail')
     })
-  }
-
-  function updateMatchPlayer(matchId, playerId, updates) {
-    return runDatabaseAction(() => updateMatchEntry(matchId, playerId, updates))
   }
 
   async function savePlayer(playerDetails) {
@@ -278,6 +396,10 @@ function App({ session, signOut }) {
 
   function deactivatePlayer(playerId) {
     return runDatabaseAction(() => persistPlayerDeactivation(playerId))
+  }
+
+  function reactivatePlayer(playerId) {
+    return runDatabaseAction(() => persistPlayerActivation(playerId, true))
   }
 
   async function submitGroupRequest(requestDetails) {
@@ -323,9 +445,6 @@ function App({ session, signOut }) {
     return runDatabaseAction(() => removePendingGroupRequest(requestId))
   }
 
-  const userMatches = matches.filter((match) => match.status === 'finished' && match.players.some((player) => player.profileId === currentUserId && player.attendance))
-  const userStatistics = aggregateStatistics(userMatches)
-  const userStats = [...userStatistics.byPlayer.values()].find((player) => player.profileId === currentUserId) ?? getEmptyStatistics()
   const today = new Date(`${todayDate}T12:00:00`)
   const todayGroups = groups.filter((item) =>
     (item.adminIds.includes(currentUserId) || item.players.some((player) => player.active && player.profileId === currentUserId))
@@ -365,7 +484,12 @@ function App({ session, signOut }) {
           <div className="mobile-brand"><span className="brand-mark">K</span><span>KLIF <strong>BABA MANAGER</strong></span></div>
           <div className="breadcrumb"><span>{activePage.startsWith('group-') || activePage === 'match-detail' ? group?.name ?? 'Seus grupos' : 'Área pessoal'}</span><span className="breadcrumb-divider">/</span><strong>{pageTitle()}</strong></div>
           <div className="topbar-actions">
-            <span className="demo-pill"><span /> Dados sincronizados</span>
+            {!isInstalledPwa && (
+              <button className="pwa-install-pill" onClick={() => (installPromptEvent ? triggerInstallPrompt() : setInstallDialogOpen(true))} type="button">
+                Instalar app
+              </button>
+            )}
+            <span className={`demo-pill ${isOnline ? '' : 'is-offline'}`}><span /> {isOnline ? 'Online' : 'Offline'}</span>
             <button className="avatar avatar-lilac top-avatar" onClick={() => navigateTo('profile')} type="button" aria-label="Abrir meu perfil">{activeUserName.slice(0, 2).toUpperCase()}</button>
           </div>
         </header>
@@ -377,10 +501,11 @@ function App({ session, signOut }) {
           {!isLoading && !loadError && activePage === 'overview' && (
             <PersonalOverview
               userName={activeUserName}
+              profile={profile}
               isPlatformAdmin={isPlatformAdmin}
               managedGroups={managedGroups}
               memberGroups={memberGroups}
-              statistics={userStats}
+              globalStats={globalStats}
               todayItems={todayItems}
               onOpenToday={openTodayItem}
               onOpenGroups={navigateTo}
@@ -403,11 +528,19 @@ function App({ session, signOut }) {
           {!isLoading && !loadError && activePage === 'group-list-member' && <GroupList groups={memberGroups} heading="Grupos que você faz parte" role="Jogador" onBack={() => navigateTo('groups')} onOpen={openGroup} />}
           {!isLoading && !loadError && activePage === 'profile' && (
             <ProfilePage
+              key={profile?.updated_at ?? profile?.id ?? 'profile'}
+              profile={profile}
               userName={activeUserName}
               isPlatformAdmin={isPlatformAdmin}
               groupsManaged={managedGroups}
               groupsJoined={memberGroups}
+              globalStats={globalStats}
+              isOnline={isOnline}
+              isInstalledPwa={isInstalledPwa}
+              canPromptInstall={Boolean(installPromptEvent)}
+              onOpenInstall={() => (installPromptEvent ? triggerInstallPrompt() : setInstallDialogOpen(true))}
               onOpenGroups={navigateTo}
+              onSaveProfile={saveProfile}
               email={session?.user?.email}
               onSignOut={async () => {
                 const error = await signOut()
@@ -420,7 +553,9 @@ function App({ session, signOut }) {
               page={activePage}
               group={group}
               matches={groupMatches}
+              groupPlayerStats={groupPlayerStats}
               isGroupAdmin={canManageGroup}
+              currentUserId={currentUserId}
               currentUserName={activeUserName}
               onNavigate={navigateTo}
               onBack={() => navigateTo('groups')}
@@ -431,16 +566,31 @@ function App({ session, signOut }) {
               }}
               onSavePlayer={savePlayer}
               onDeactivatePlayer={deactivatePlayer}
+              onReactivatePlayer={reactivatePlayer}
             />
           )}
           {!isLoading && !loadError && activePage === 'match-detail' && currentMatch && (
             <MatchDetail
+              key={currentMatch.id}
               match={currentMatch}
               group={group}
               canManage={canManageGroup}
+              isPlatformAdmin={isPlatformAdmin}
               onBack={() => navigateTo('group-matches')}
-              onUpdatePlayer={updateMatchPlayer}
-              onUpdateStatus={(status) => runDatabaseAction(() => updateMatchStatus(currentMatch.id, status))}
+              onSetAttendance={(playerId, attendance) => runDatabaseAction(() => setMatchAttendanceRpc(currentMatch.id, playerId, attendance))}
+              onConfirmDraw={(teamCount, linePlayersPerTeam, goalkeeperIds, linePlayerIds) =>
+                runDatabaseAction(() => confirmMatchDrawRpc(currentMatch.id, teamCount, linePlayersPerTeam, goalkeeperIds, linePlayerIds))}
+              onRegisterGoal={(playerId) => runDatabaseAction(() => registerGoalRpc(currentMatch.id, playerId))}
+              onRemoveGoal={(goalId) => runDatabaseAction(() => removeGoalRpc(goalId))}
+              onRemoveLastGoal={(playerId) => runDatabaseAction(() => removeLastGoalRpc(currentMatch.id, playerId))}
+              onSetPlayerGoals={(playerId, targetCount) => runDatabaseAction(() => setPlayerGoalsRpc(currentMatch.id, playerId, targetCount))}
+              onRegisterCard={(playerId, cardType) => runDatabaseAction(() => registerCardRpc(currentMatch.id, playerId, cardType))}
+              onRemoveCard={(cardId) => runDatabaseAction(() => removeCardRpc(cardId))}
+              onRemoveLastCard={(playerId, cardType) => runDatabaseAction(() => removeLastCardRpc(currentMatch.id, playerId, cardType))}
+              onStartMatch={() => runDatabaseAction(() => startMatchRpc(currentMatch.id))}
+              onFinishMatch={() => runDatabaseAction(() => finishMatchRpc(currentMatch.id))}
+              onCancelMatch={() => runDatabaseAction(() => cancelMatchRpc(currentMatch.id))}
+              onRefreshPlayers={() => runDatabaseAction(() => persistMatchRoster(currentMatch.id, group))}
             />
           )}
           {!isLoading && !loadError && activePage.startsWith('group-') && !activePage.startsWith('group-list-') && !group && (
@@ -458,6 +608,14 @@ function App({ session, signOut }) {
             matches={groupMatches}
             onClose={() => setMatchDialogOpen(false)}
             onCreate={createMatch}
+          />
+        )}
+        {isInstallDialogOpen && (
+          <PwaInstallDialog
+            canPromptInstall={Boolean(installPromptEvent)}
+            isInstalled={isInstalledPwa}
+            onPromptInstall={triggerInstallPrompt}
+            onClose={() => setInstallDialogOpen(false)}
           />
         )}
 
@@ -499,13 +657,14 @@ function StatCard({ icon, label, value, detail, tone = 'purple', onClick }) {
     : <article className="stat-card">{contents}</article>
 }
 
-function PersonalOverview({ userName, isPlatformAdmin, managedGroups, memberGroups, statistics, todayItems, onOpenToday, onOpenGroups }) {
+function PersonalOverview({ userName, profile, isPlatformAdmin, managedGroups, memberGroups, globalStats, todayItems, onOpenToday, onOpenGroups }) {
+  const positionLabel = getPositionLabel(profile?.position)
   return (
     <>
       <PageHeading
         eyebrow={`ÁREA PESSOAL · ${userName.toUpperCase()}`}
         title="Visão geral"
-        description="Um resumo da sua participação e do que você já fez em campo."
+        description={positionLabel ? `${positionLabel} · Um resumo dos seus grupos, estatísticas globais e agenda de hoje.` : 'Um resumo dos seus grupos, estatísticas globais e agenda de hoje.'}
       />
       {todayItems.length > 0 && (
         <section className="today-matches panel" aria-label="Partidas de hoje">
@@ -524,13 +683,13 @@ function PersonalOverview({ userName, isPlatformAdmin, managedGroups, memberGrou
         </section>
       )}
       {isPlatformAdmin && <div className="personal-role-note"><span className="role-tag role-platform">Administrador global da plataforma</span></div>}
-      <section className="stats-grid personal-stats-grid" aria-label="Resumo pessoal">
+      <section className="stats-grid stats-grid-large personal-stats-grid" aria-label="Resumo pessoal">
         <StatCard icon="users" label="Grupos que você faz parte" value={memberGroups.length} detail="Ver grupos" tone="purple" onClick={() => onOpenGroups('group-list-member')} />
         <StatCard icon="whistle" label="Grupos que você administra" value={managedGroups.length} detail="Ver grupos" tone="wine" onClick={() => onOpenGroups('group-list-managed')} />
-        <StatCard icon="goal" label="Gols marcados" value={statistics.goals} detail="em partidas finalizadas" tone="lavender" />
-        <StatCard icon="calendar" label="Partidas jogadas" value={statistics.matches} detail="com presença registrada" tone="dark" />
+        <StatCard icon="calendar" label="Partidas globais" value={globalStats?.matches_played ?? 0} detail="em partidas finalizadas" tone="lavender" />
+        <StatCard icon="goal" label="Gols globais" value={globalStats?.goals_count ?? 0} detail={`${globalStats?.yellow_cards_count ?? 0} amarelos · ${globalStats?.red_cards_count ?? 0} vermelhos`} tone="dark" />
       </section>
-      <p className="prototype-note">Os cartões de grupos abrem as listas para ver quais são. Gols e partidas consideram apenas jogos finalizados; os dados ainda são locais.</p>
+      <p className="prototype-note">As estatísticas globais consolidam automaticamente os dados de partidas finalizadas dos grupos vinculados ao seu perfil.</p>
     </>
   )
 }
@@ -640,30 +799,190 @@ function GroupList({ groups, heading, role, onBack, onOpen }) {
   )
 }
 
-function ProfilePage({ userName, email, isPlatformAdmin, groupsManaged, groupsJoined, onOpenGroups, onSignOut }) {
+function ProfilePage({
+  profile,
+  userName,
+  email,
+  isPlatformAdmin,
+  groupsManaged,
+  groupsJoined,
+  globalStats,
+  isOnline,
+  isInstalledPwa,
+  canPromptInstall,
+  onOpenInstall,
+  onOpenGroups,
+  onSaveProfile,
+  onSignOut,
+}) {
+  const [displayName, setDisplayName] = useState(profile?.display_name ?? userName)
+  const [position, setPosition] = useState(profile?.position ?? '')
+  const [birthDate, setBirthDate] = useState(profile?.birth_date ?? '')
+  const [height, setHeight] = useState(profile?.height ? String(profile.height) : '')
+  const [weight, setWeight] = useState(profile?.weight ? String(profile.weight) : '')
+  const [neighborhood, setNeighborhood] = useState(profile?.neighborhood ?? '')
+  const [saveMessage, setSaveMessage] = useState('')
+  const [saveError, setSaveError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [todayIso] = useState(() => toDateInputValue(new Date()))
+
+  const calculatedAge = calculateAgeFromBirthDate(birthDate)
+  const positionLabel = getPositionLabel(profile?.position)
+
+  async function submitProfile(event) {
+    event.preventDefault()
+    setSaveError('')
+    setSaveMessage('')
+    setSaving(true)
+    const message = await onSaveProfile({
+      displayName,
+      position,
+      birthDate,
+      height,
+      weight,
+      neighborhood,
+    })
+    setSaving(false)
+    if (message) {
+      setSaveError(message)
+      return
+    }
+    setSaveMessage('Perfil atualizado com sucesso.')
+  }
+
   return (
     <>
-      <PageHeading eyebrow="ÁREA PESSOAL" title="Meu perfil" description="Seu perfil e seus papéis na plataforma." />
+      <PageHeading eyebrow="ÁREA PESSOAL" title="Meu perfil" description="Seus dados pessoais, informações esportivas, estatísticas globais e aplicativo." />
       <section className="panel profile-detail-card">
         <span className="avatar avatar-lilac profile-large-avatar">{userName.slice(0, 2).toUpperCase()}</span>
-        <div className="profile-detail-info"><span className="eyebrow">USUÁRIO</span><h2>{userName}</h2><p>{email}</p>
+        <div className="profile-detail-info">
+          <span className="eyebrow">USUÁRIO</span>
+          <h2>{userName}</h2>
+          <p>{email}</p>
           <div className="profile-roles">
             {isPlatformAdmin && <span className="role-tag role-platform">Administrador global</span>}
             {groupsManaged.length > 0 && <span className="role-tag role-admin">Administrador de grupo</span>}
             {groupsJoined.length > 0 && <span className="role-tag role-you">Jogador</span>}
+            {positionLabel && <span className="role-tag">{positionLabel}</span>}
+            {calculatedAge !== null && <span className="role-tag">{calculatedAge} anos</span>}
           </div>
         </div>
       </section>
+
+      <section className="panel profile-edit-panel">
+        <div className="panel-heading">
+          <div>
+            <span className="eyebrow">DADOS DO JOGADOR</span>
+            <h2>Editar perfil</h2>
+          </div>
+        </div>
+        <form className="profile-edit-form" onSubmit={submitProfile}>
+          <div className="profile-form-grid">
+            <label>
+              Nome completo
+              <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={80} required />
+            </label>
+            <label>
+              Posição em que joga
+              <select value={position} onChange={(event) => setPosition(event.target.value)}>
+                <option value="">Não informada</option>
+                {PLAYER_POSITIONS.map((item) => (
+                  <option key={item.code} value={item.code}>{item.label}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Data de nascimento {calculatedAge !== null ? `(${calculatedAge} anos)` : ''}
+              <input
+                type="date"
+                value={birthDate}
+                onChange={(event) => setBirthDate(event.target.value)}
+                min="1920-01-01"
+                max={todayIso}
+              />
+            </label>
+            <label>
+              Altura (cm)
+              <input type="number" min="100" max="250" step="1" placeholder="Ex.: 178" value={height} onChange={(event) => setHeight(event.target.value)} />
+            </label>
+            <label>
+              Peso (kg)
+              <input type="number" min="30" max="250" step="0.5" placeholder="Ex.: 74" value={weight} onChange={(event) => setWeight(event.target.value)} />
+            </label>
+            <label>
+              Bairro
+              <input type="text" maxLength={80} placeholder="Ex.: Pituba" value={neighborhood} onChange={(event) => setNeighborhood(event.target.value)} />
+            </label>
+          </div>
+          {saveError && <p className="form-error" role="alert">{saveError}</p>}
+          {saveMessage && <p className="auth-message" role="status">{saveMessage}</p>}
+          <div className="profile-edit-actions">
+            <button className="primary-button" disabled={saving} type="submit">
+              {saving ? 'Salvando...' : 'Salvar alterações'}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="panel profile-global-stats">
+        <div className="panel-heading">
+          <div>
+            <span className="eyebrow">ESTATÍSTICAS GLOBAIS CONSOLIDADAS</span>
+            <h2>Seu histórico na plataforma</h2>
+          </div>
+        </div>
+        <div className="profile-global-grid">
+          <div><small>Partidas jogadas</small><strong>{globalStats?.matches_played ?? 0}</strong></div>
+          <div><small>Gols</small><strong>{globalStats?.goals_count ?? 0}</strong></div>
+          <div><small>Amarelos</small><strong>{globalStats?.yellow_cards_count ?? 0}</strong></div>
+          <div><small>Vermelhos</small><strong>{globalStats?.red_cards_count ?? 0}</strong></div>
+        </div>
+      </section>
+
       <div className="profile-groups-summary">
         <button className="panel profile-summary-tile" onClick={() => onOpenGroups('group-list-managed')} type="button"><span className="eyebrow">GRUPOS GERENCIADOS</span><strong>{groupsManaged.length}</strong><span>Ver lista <Icon name="arrow" size={14} /></span></button>
         <button className="panel profile-summary-tile" onClick={() => onOpenGroups('group-list-member')} type="button"><span className="eyebrow">GRUPOS COMO JOGADOR</span><strong>{groupsJoined.length}</strong><span>Ver lista <Icon name="arrow" size={14} /></span></button>
       </div>
+
+      <section className="panel profile-pwa-card">
+        <div>
+          <span className="eyebrow">APLICATIVO PWA</span>
+          <h2>{isInstalledPwa ? 'Aplicativo instalado' : 'Instalar no celular ou desktop'}</h2>
+          <p>
+            Conexão atual: <strong>{isOnline ? 'Online' : 'Offline'}</strong>.{' '}
+            {isInstalledPwa
+              ? 'Você já está usando o app instalado.'
+              : 'Adicione à tela inicial para abrir em tela cheia na quadra.'}
+          </p>
+        </div>
+        {!isInstalledPwa && (
+          <button className="outline-button" onClick={onOpenInstall} type="button">
+            {canPromptInstall ? 'Instalar agora' : 'Como instalar'}
+          </button>
+        )}
+      </section>
+
       <button className="outline-button profile-signout" onClick={onSignOut} type="button">Sair da conta</button>
     </>
   )
 }
 
-function GroupWorkspace({ page, group, matches, isGroupAdmin, currentUserName, onNavigate, onBack, onCreateMatch, onOpenMatch, onSavePlayer, onDeactivatePlayer }) {
+function GroupWorkspace({
+  page,
+  group,
+  matches,
+  groupPlayerStats,
+  isGroupAdmin,
+  currentUserId,
+  currentUserName,
+  onNavigate,
+  onBack,
+  onCreateMatch,
+  onOpenMatch,
+  onSavePlayer,
+  onDeactivatePlayer,
+  onReactivatePlayer,
+}) {
   return (
     <>
       <div className="group-context-header">
@@ -675,8 +994,20 @@ function GroupWorkspace({ page, group, matches, isGroupAdmin, currentUserName, o
       </div>
       {page === 'group-home' && <GroupHome group={group} matches={matches} isAdmin={isGroupAdmin} onNavigate={onNavigate} onCreateMatch={onCreateMatch} />}
       {page === 'group-matches' && <GroupMatches group={group} matches={matches} isAdmin={isGroupAdmin} onCreateMatch={onCreateMatch} onOpenMatch={onOpenMatch} />}
-      {page === 'group-roster' && <GroupRoster group={group} matches={matches} isAdmin={isGroupAdmin} currentUserName={currentUserName} onSavePlayer={onSavePlayer} onDeactivatePlayer={onDeactivatePlayer} />}
-      {page === 'group-stats' && <GroupStatistics group={group} matches={matches} />}
+      {page === 'group-roster' && (
+        <GroupRoster
+          group={group}
+          matches={matches}
+          groupPlayerStats={groupPlayerStats}
+          isAdmin={isGroupAdmin}
+          currentUserId={currentUserId}
+          currentUserName={currentUserName}
+          onSavePlayer={onSavePlayer}
+          onDeactivatePlayer={onDeactivatePlayer}
+          onReactivatePlayer={onReactivatePlayer}
+        />
+      )}
+      {page === 'group-stats' && <GroupStatistics group={group} matches={matches} groupPlayerStats={groupPlayerStats} />}
       {page === 'match-detail' && <EmptyState title="Selecione uma partida para ver seu registro." actionLabel="Voltar às partidas" onAction={() => onNavigate('group-matches')} />}
     </>
   )
@@ -726,6 +1057,13 @@ function PeriodFilter({ filter }) {
   )
 }
 
+function getMatchStatusLabel(status) {
+  if (status === 'finished') return 'FINALIZADA'
+  if (status === 'in_progress') return 'EM ANDAMENTO'
+  if (status === 'cancelled') return 'CANCELADA'
+  return 'AGENDADA'
+}
+
 function GroupMatches({ group, matches, isAdmin, onCreateMatch, onOpenMatch }) {
   const filter = useMatchPeriod(matches)
   const visibleMatches = [...filter.filteredMatches].sort((a, b) => b.date.localeCompare(a.date))
@@ -741,7 +1079,7 @@ function GroupMatches({ group, matches, isAdmin, onCreateMatch, onOpenMatch }) {
           return (
             <article className="panel history-match-card" key={match.id}>
               <div className="history-date"><span>{formatDate(match.date, { month: 'short' }).replace('.', '').toUpperCase()}</span><strong>{match.date.slice(-2)}</strong><small>{formatDate(match.date, { weekday: 'short' }).replace('.', '').toUpperCase()}</small></div>
-              <div className="history-match-info"><span className="eyebrow">{match.status === 'finished' ? 'FINALIZADA' : match.status === 'in_progress' ? 'EM ANDAMENTO' : 'AGENDADA'}</span><h2>{match.title}</h2><p><Icon name="clock" size={15} /> {match.time}{match.location ? ` · ${match.location}` : ''}</p></div>
+              <div className="history-match-info"><span className="eyebrow">{getMatchStatusLabel(match.status)}</span><h2>{match.title}</h2><p><Icon name="clock" size={15} /> {match.time}{match.location ? ` · ${match.location}` : ''}</p></div>
               <div className="history-event-totals"><span><Icon name="goal" size={15} /> {goals}</span><span className="yellow-card-dot">A {yellowCards}</span><span className="red-card-dot">V {redCards}</span></div>
               <button className="outline-button history-open-button" onClick={() => onOpenMatch(match.id)} type="button">Ver registro <Icon name="arrow" size={15} /></button>
             </article>
@@ -749,7 +1087,7 @@ function GroupMatches({ group, matches, isAdmin, onCreateMatch, onOpenMatch }) {
         })}
       </div>
       {visibleMatches.length === 0 && <EmptyState title={filter.mode === 'all' ? 'Nenhuma partida registrada ainda.' : 'Não há partidas nesse período.'} actionLabel={isAdmin && filter.mode === 'all' ? 'Registrar partida' : undefined} onAction={isAdmin && filter.mode === 'all' ? onCreateMatch : undefined} />}
-      <p className="prototype-note">O mesmo grupo não pode ter mais de uma partida na mesma data. Os registros continuam locais até a integração com o banco.</p>
+      <p className="prototype-note">O mesmo grupo pode ter no máximo uma partida por data. Somente partidas finalizadas entram nas estatísticas oficiais.</p>
     </>
   )
 }
@@ -772,6 +1110,8 @@ function MatchDialog({ group, matches, onClose, onCreate }) {
       date,
       time: formData.get('time'),
       location: formData.get('location').trim(),
+      teamCount: Number(formData.get('teamCount')),
+      linePlayersPerTeam: Number(formData.get('linePlayersPerTeam')),
     })
     if (result) setError(result)
   }
@@ -780,10 +1120,18 @@ function MatchDialog({ group, matches, onClose, onCreate }) {
     <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section aria-labelledby="create-match-title" aria-modal="true" className="create-dialog" role="dialog">
         <div className="dialog-heading"><div><span className="eyebrow">{group.name.toUpperCase()}</span><h2 id="create-match-title">Registrar partida</h2></div><button aria-label="Fechar" className="dialog-close" onClick={onClose} type="button">×</button></div>
-        <p>Escolha a data do baba e registre os detalhes do encontro.</p>
+        <p>Escolha a data do baba e defina a quantidade de times e jogadores de linha.</p>
         <form onSubmit={handleSubmit}>
           <label>Nome<input autoFocus maxLength="60" name="title" placeholder="Baba de domingo" required /></label>
           <div className="dialog-form-row"><label>Data<input defaultValue={nextSunday} min={today} name="date" onChange={() => setError('')} required type="date" /></label><label>Horário<input defaultValue={group.time} name="time" required type="time" /></label></div>
+          <div className="dialog-form-row">
+            <label>Quantidade de times
+              <select defaultValue="2" name="teamCount">
+                {[2, 3, 4, 5, 6].map((count) => <option key={count} value={count}>{count} times</option>)}
+              </select>
+            </label>
+            <label>Linha por time<input defaultValue="5" max="15" min="1" name="linePlayersPerTeam" required type="number" /></label>
+          </div>
           <label>Local<input defaultValue={group.location} maxLength="100" name="location" placeholder="Local da quadra (opcional)" /></label>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="dialog-actions"><button className="cancel-button" onClick={onClose} type="button">Cancelar</button><button className="primary-button" type="submit">Criar partida</button></div>
@@ -793,18 +1141,77 @@ function MatchDialog({ group, matches, onClose, onCreate }) {
   )
 }
 
-function MatchDetail({ match, group, canManage, onBack, onUpdatePlayer, onUpdateStatus }) {
+function MatchDetail({
+  match,
+  group,
+  canManage,
+  isPlatformAdmin,
+  onBack,
+  onSetAttendance,
+  onConfirmDraw,
+  onRegisterGoal,
+  onRemoveGoal,
+  onRemoveLastGoal,
+  onSetPlayerGoals,
+  onRegisterCard,
+  onRemoveCard,
+  onRemoveLastCard,
+  onStartMatch,
+  onFinishMatch,
+  onCancelMatch,
+  onRefreshPlayers,
+}) {
   const [statusError, setStatusError] = useState('')
-  const canEditEvents = canManage && match.status !== 'finished'
-  const statusLabel = match.status === 'finished' ? 'Finalizada' : match.status === 'in_progress' ? 'Em andamento' : 'Agendada'
-  function changeStatus(status) {
-    if (status === 'finished' && !match.players.some((player) => player.attendance)) {
+  const [isRefreshingPlayers, setRefreshingPlayers] = useState(false)
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false)
+  const isClosed = match.status === 'finished' || match.status === 'cancelled'
+  const canEditEvents = canManage && !isClosed
+  const statusLabel = match.status === 'finished'
+    ? 'Finalizada'
+    : match.status === 'in_progress'
+      ? 'Em andamento'
+      : match.status === 'cancelled'
+        ? 'Cancelada'
+        : 'Agendada'
+  const currentPlayerIds = new Set(match.players.map((player) => player.playerId))
+  const missingPlayersCount = group.players.filter((player) => player.active && !currentPlayerIds.has(player.id)).length
+
+  const timelineEvents = [
+    ...(match.goalEvents ?? []).map((event) => ({ ...event, sortTime: new Date(event.createdAt).getTime() })),
+    ...(match.cardEvents ?? []).map((event) => ({ ...event, sortTime: new Date(event.createdAt).getTime() })),
+  ].sort((a, b) => b.sortTime - a.sortTime)
+
+  async function handleStart() {
+    setStatusError('')
+    const message = await onStartMatch()
+    if (message) setStatusError(message)
+  }
+
+  async function handleFinish() {
+    if (!match.players.some((player) => player.attendance)) {
       setStatusError('Marque a presença de pelo menos um jogador antes de finalizar a partida.')
       return
     }
     setStatusError('')
-    onUpdateStatus(status)
+    const message = await onFinishMatch()
+    if (message) setStatusError(message)
   }
+
+  async function handleCancelConfirm() {
+    const message = await onCancelMatch()
+    if (message) {
+      setStatusError(message)
+      return
+    }
+    setConfirmCancelOpen(false)
+  }
+
+  async function refreshPlayers() {
+    setRefreshingPlayers(true)
+    await onRefreshPlayers()
+    setRefreshingPlayers(false)
+  }
+
   return (
     <>
       <PageHeading eyebrow={`${group.name.toUpperCase()} · REGISTRO DA PARTIDA`} title={match.title} description={formatDate(match.date)} action={<button className="outline-button" onClick={onBack} type="button"><Icon name="back" size={16} /> Histórico</button>} />
@@ -812,86 +1219,217 @@ function MatchDetail({ match, group, canManage, onBack, onUpdatePlayer, onUpdate
         <span className={`match-status-pill status-${match.status}`}>{statusLabel}</span>
         <span><Icon name="clock" size={16} /> {match.time}</span>
         {match.location && <span><Icon name="pin" size={16} /> {match.location}</span>}
-        {canManage && match.status !== 'finished' && <button className="primary-button" onClick={() => changeStatus(match.status === 'scheduled' ? 'in_progress' : 'finished')} type="button">{match.status === 'scheduled' ? 'Iniciar partida' : 'Finalizar partida'}</button>}
+        {canManage && !isClosed && (
+          <div className="match-banner-actions">
+            {match.status === 'scheduled' && (
+              <button className="primary-button" onClick={handleStart} type="button">Iniciar partida</button>
+            )}
+            {match.status === 'in_progress' && (
+              <button className="primary-button" onClick={handleFinish} type="button">Finalizar partida</button>
+            )}
+            {match.status === 'scheduled' && (
+              <button className="outline-button" onClick={handleFinish} type="button">Finalizar</button>
+            )}
+            <button className="reject-button" onClick={() => setConfirmCancelOpen(true)} type="button">Cancelar partida</button>
+          </div>
+        )}
       </section>
       {statusError && <p className="form-error status-validation-error" role="alert">{statusError}</p>}
       {match.status === 'finished' && <p className="finished-match-note">Partida finalizada. Os gols, presenças e cartões agora entram nas estatísticas oficiais.</p>}
+      {match.status === 'cancelled' && <p className="finished-match-note is-cancelled">Partida cancelada. Nenhum evento desta partida entra nas estatísticas oficiais.</p>}
+
+      {isPlatformAdmin && !isClosed && (
+        <section className="panel match-roster-refresh">
+          <div>
+            <strong>Jogadores da partida</strong>
+            <p>{missingPlayersCount ? `${missingPlayersCount} jogador${missingPlayersCount === 1 ? '' : 'es'} atual${missingPlayersCount === 1 ? '' : 'is'} do elenco ainda não está${missingPlayersCount === 1 ? '' : 'ão'} nesta partida.` : 'A partida já inclui todos os jogadores ativos do elenco atual.'}</p>
+          </div>
+          <button className="outline-button" disabled={isRefreshingPlayers || missingPlayersCount === 0} onClick={refreshPlayers} type="button">
+            {isRefreshingPlayers ? 'Atualizando...' : 'Atualizar lista com elenco atual'}
+          </button>
+        </section>
+      )}
+
+      <MatchDrawSection
+        key={`${match.id}-${match.drawVersion}`}
+        match={match}
+        canEdit={canEditEvents}
+        onConfirmDraw={onConfirmDraw}
+      />
+
       <section className="panel match-events-panel">
-        <div className="panel-heading"><div><span className="eyebrow">PRESENÇAS, EQUIPES E EVENTOS</span><h2>Registro por jogador</h2></div><span className="season-label">{match.players.length} JOGADORES</span></div>
-        <p className="match-events-instructions">{canManage ? 'Marque quem jogou, indique o time e use os botões ao lado para registrar gols e cartões.' : 'Consulte a equipe, a presença e os eventos registrados nesta partida.'}</p>
+        <div className="panel-heading"><div><span className="eyebrow">PRESENÇAS, EQUIPES E EVENTOS</span><h2>Registro por jogador</h2></div><span className="season-label">{match.players.filter((p) => p.attendance).length}/{match.players.length} PRESENTES</span></div>
+        <p className="match-events-instructions">{canManage ? 'Marque a presença dos jogadores antes do sorteio. Durante ou após o jogo, registre gols e cartões individuais para os presentes.' : 'Consulte a equipe, a presença e os eventos registrados nesta partida.'}</p>
         <div className="match-player-list">
           {match.players.map((entry, index) => (
-            <MatchEventRow key={entry.playerId} entry={entry} index={index} canEdit={canEditEvents} onUpdate={(updates) => onUpdatePlayer(match.id, entry.playerId, updates)} />
+            <MatchEventRow
+              key={entry.playerId}
+              entry={entry}
+              index={index}
+              canEdit={canEditEvents}
+              onToggleAttendance={() => onSetAttendance(entry.playerId, !entry.attendance)}
+              onAddGoal={() => onRegisterGoal(entry.playerId)}
+              onRemoveLastGoal={() => onRemoveLastGoal(entry.playerId)}
+              onSetGoals={(targetCount) => onSetPlayerGoals(entry.playerId, targetCount)}
+              onAddCard={(cardType) => onRegisterCard(entry.playerId, cardType)}
+              onRemoveLastCard={(cardType) => onRemoveLastCard(entry.playerId, cardType)}
+            />
           ))}
           {match.players.length === 0 && <p className="empty-copy">Não havia jogadores no elenco quando esta partida foi criada.</p>}
         </div>
       </section>
-      <p className="prototype-note">Eventos são registros individuais. Estatísticas oficiais consideram partidas finalizadas; as alterações são sincronizadas com o banco.</p>
+
+      <section className="panel match-events-log-panel">
+        <div className="panel-heading">
+          <div>
+            <span className="eyebrow">AUDITORIA DE EVENTOS</span>
+            <h2>Histórico individual de gols e cartões</h2>
+          </div>
+          <span className="season-label">{timelineEvents.length} REGISTROS</span>
+        </div>
+        {timelineEvents.length ? (
+          <div className="match-events-log-list">
+            {timelineEvents.map((event) => (
+              <div className="match-event-log-item" key={event.id}>
+                <span className={`event-log-badge ${event.type === 'GOAL' ? 'is-goal' : event.type === 'YELLOW' ? 'is-yellow' : 'is-red'}`}>
+                  {event.type === 'GOAL' ? 'Gol' : event.type === 'YELLOW' ? 'Amarelo' : 'Vermelho'}
+                </span>
+                <div className="event-log-info">
+                  <strong>{event.playerName}</strong>
+                  <small>{event.teamName ? `${event.teamName} · ` : ''}{formatEventTime(event.createdAt)}</small>
+                </div>
+                {canEditEvents && (
+                  <button
+                    className="event-log-remove"
+                    onClick={() => (event.type === 'GOAL' ? onRemoveGoal(event.id) : onRemoveCard(event.id))}
+                    type="button"
+                  >
+                    Remover
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="empty-copy">Nenhum gol ou cartão registrado nesta partida.</p>
+        )}
+      </section>
+
+      <p className="prototype-note">Gols e cartões são gravados como eventos individuais no banco via RPC. Somente partidas finalizadas entram nas estatísticas oficiais.</p>
+      {confirmCancelOpen && (
+        <ConfirmDialog
+          title="Cancelar esta partida?"
+          description="A partida ficará marcada como cancelada e não entrará nas estatísticas oficiais."
+          confirmLabel="Cancelar partida"
+          error={statusError}
+          onCancel={() => setConfirmCancelOpen(false)}
+          onConfirm={handleCancelConfirm}
+        />
+      )}
     </>
   )
 }
 
-function MatchEventRow({ entry, index, canEdit, onUpdate }) {
+function MatchEventRow({
+  entry,
+  index,
+  canEdit,
+  onToggleAttendance,
+  onAddGoal,
+  onRemoveLastGoal,
+  onSetGoals,
+  onAddCard,
+  onRemoveLastCard,
+}) {
+  const positionText = entry.position ? getPositionShort(entry.position) : (entry.role === 'goalkeeper' ? 'Goleiro' : 'Jogador')
+  const teamLabel = entry.team || (entry.attendance ? 'Sem time' : 'Ausente')
+
   return (
     <div className="match-event-row">
       <span className={`avatar avatar-${avatarColors[index % avatarColors.length]}`}>{entry.playerName.trim().split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span>
-      <span className="match-event-player"><strong>{entry.playerName}</strong><small>{entry.role === 'goalkeeper' ? 'Goleiro' : 'Jogador'}{entry.attendance ? ' · Presente' : ''}</small></span>
-      <label className="team-select-label"><span>Time</span><select aria-label={`Time de ${entry.playerName}`} disabled={!canEdit} onChange={(event) => onUpdate({ team: event.target.value })} value={entry.team}><option value="">Não definido</option><option value="Time 1">Time 1</option><option value="Time 2">Time 2</option><option value="Time 3">Time 3</option><option value="Time 4">Time 4</option><option value="Reserva">Reserva</option></select></label>
-      <button aria-label={`${entry.attendance ? 'Desmarcar presença de' : 'Marcar presença de'} ${entry.playerName}`} className={`attendance-toggle ${entry.attendance ? 'is-present' : ''}`} disabled={!canEdit} onClick={() => onUpdate({ attendance: !entry.attendance })} type="button"><Icon name={entry.attendance ? 'check' : 'plus'} size={15} /><span>{entry.attendance ? 'Presente' : 'Presença'}</span></button>
+      <span className="match-event-player">
+        <strong>{entry.playerName}{entry.shirtNumber ? ` #${entry.shirtNumber}` : ''}</strong>
+        <small>{positionText}{entry.attendance ? ' · Presente' : ' · Ausente'}</small>
+      </span>
+      <span className={`match-team-badge ${entry.assignmentStatus === 'starter' ? 'is-starter' : entry.assignmentStatus === 'reserve' ? 'is-reserve' : ''}`}>
+        {teamLabel}
+      </span>
+      <button aria-label={`${entry.attendance ? 'Desmarcar presença de' : 'Marcar presença de'} ${entry.playerName}`} className={`attendance-toggle ${entry.attendance ? 'is-present' : ''}`} disabled={!canEdit} onClick={onToggleAttendance} type="button"><Icon name={entry.attendance ? 'check' : 'plus'} size={15} /><span>{entry.attendance ? 'Presente' : 'Presença'}</span></button>
       <div className="event-controls">
-        <GoalCountControl key={entry.goals} entry={entry} canEdit={canEdit && entry.attendance} onUpdate={onUpdate} />
-        <button aria-label={`Adicionar amarelo a ${entry.playerName}`} className="event-button yellow-event" disabled={!canEdit || !entry.attendance || entry.yellowCards >= 2} onClick={() => onUpdate({ yellowCards: entry.yellowCards + 1 })} title="Máximo de 2 cartões amarelos por partida" type="button"><span className="mini-card yellow-card" /><b>{entry.yellowCards}</b></button>
-        <button aria-label={`Adicionar vermelho a ${entry.playerName}`} className="event-button red-event" disabled={!canEdit || !entry.attendance || entry.redCards >= 1} onClick={() => onUpdate({ redCards: entry.redCards + 1 })} title="Máximo de 1 cartão vermelho por partida" type="button"><span className="mini-card red-card" /><b>{entry.redCards}</b></button>
+        <GoalCountControl
+          key={entry.goals}
+          entry={entry}
+          canEdit={canEdit && entry.attendance}
+          onAddGoal={onAddGoal}
+          onRemoveLastGoal={onRemoveLastGoal}
+          onSetGoals={onSetGoals}
+        />
+        <div className="card-control-pair">
+          <button aria-label={`Adicionar amarelo a ${entry.playerName}`} className="event-button yellow-event" disabled={!canEdit || !entry.attendance || entry.yellowCards >= 2} onClick={() => onAddCard('YELLOW')} title="Adicionar cartão amarelo (máx. 2)" type="button"><span className="mini-card yellow-card" /><b>{entry.yellowCards}</b></button>
+          {canEdit && entry.yellowCards > 0 && (
+            <button aria-label={`Remover amarelo de ${entry.playerName}`} className="event-undo-button" onClick={() => onRemoveLastCard('YELLOW')} title="Remover último cartão amarelo" type="button">−</button>
+          )}
+        </div>
+        <div className="card-control-pair">
+          <button aria-label={`Adicionar vermelho a ${entry.playerName}`} className="event-button red-event" disabled={!canEdit || !entry.attendance || entry.redCards >= 1} onClick={() => onAddCard('RED')} title="Adicionar cartão vermelho (máx. 1)" type="button"><span className="mini-card red-card" /><b>{entry.redCards}</b></button>
+          {canEdit && entry.redCards > 0 && (
+            <button aria-label={`Remover vermelho de ${entry.playerName}`} className="event-undo-button" onClick={() => onRemoveLastCard('RED')} title="Remover cartão vermelho" type="button">−</button>
+          )}
+        </div>
       </div>
     </div>
   )
 }
 
-function GoalCountControl({ entry, canEdit, onUpdate }) {
+function GoalCountControl({ entry, canEdit, onAddGoal, onRemoveLastGoal, onSetGoals }) {
   const [goalsInput, setGoalsInput] = useState(String(entry.goals))
 
   async function saveGoals() {
     const goals = Number(goalsInput)
-    if (!Number.isSafeInteger(goals) || goals < 0) {
+    if (!Number.isSafeInteger(goals) || goals < 0 || goals > 50) {
       setGoalsInput(String(entry.goals))
       return
     }
     if (goals === entry.goals) return
-    const error = await onUpdate({ goals })
+    const error = await onSetGoals(goals)
     if (error) setGoalsInput(String(entry.goals))
   }
 
-  function addGoal() {
-    const currentGoals = Number(goalsInput)
-    const goals = Number.isSafeInteger(currentGoals) && currentGoals >= 0
-      ? currentGoals + 1
-      : entry.goals + 1
-    setGoalsInput(String(goals))
-    onUpdate({ goals })
-  }
-
   return (
-    <>
-      <button aria-label={`Adicionar gol para ${entry.playerName}`} className="event-button goal-event" disabled={!canEdit} onClick={addGoal} type="button"><Icon name="goal" size={17} /></button>
-      <input aria-label={`Quantidade de gols de ${entry.playerName}`} className="goal-count-input" disabled={!canEdit} min="0" onBlur={saveGoals} onChange={(event) => setGoalsInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }} step="1" type="number" value={goalsInput} />
-    </>
+    <div className="goal-control-group">
+      {canEdit && entry.goals > 0 && (
+        <button aria-label={`Remover gol de ${entry.playerName}`} className="event-undo-button" onClick={onRemoveLastGoal} title="Remover último gol" type="button">−</button>
+      )}
+      <button aria-label={`Adicionar gol para ${entry.playerName}`} className="event-button goal-event" disabled={!canEdit} onClick={onAddGoal} title="Adicionar gol" type="button"><Icon name="goal" size={17} /></button>
+      <input aria-label={`Quantidade de gols de ${entry.playerName}`} className="goal-count-input" disabled={!canEdit} min="0" max="50" onBlur={saveGoals} onChange={(event) => setGoalsInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }} step="1" type="number" value={goalsInput} />
+    </div>
   )
 }
 
-function GroupRoster({ group, matches, isAdmin, currentUserName, onSavePlayer, onDeactivatePlayer }) {
+function GroupRoster({
+  group,
+  matches,
+  groupPlayerStats,
+  isAdmin,
+  currentUserId,
+  currentUserName,
+  onSavePlayer,
+  onDeactivatePlayer,
+  onReactivatePlayer,
+}) {
   const filter = useMatchPeriod(matches)
   const [search, setSearch] = useState('')
   const [editingPlayer, setEditingPlayer] = useState(null)
   const [removingPlayer, setRemovingPlayer] = useState(null)
   const filteredMatches = filter.filteredMatches.filter((match) => match.status === 'finished')
-  const stats = aggregateStatistics(filteredMatches).byPlayer
+  const stats = buildGroupStatsMap(group, filteredMatches, groupPlayerStats, filter.mode).byPlayer
   const visiblePlayers = group.players.filter((player) =>
     (player.active || isAdmin) && player.name.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')),
   )
 
   return (
     <>
-      <PageHeading eyebrow={`${group.name.toUpperCase()} · ELENCO`} title="Elenco" description={isAdmin ? 'Administre jogadores e consulte os dados registrados por período.' : 'Consulte os jogadores e os eventos registrados por período.'} action={isAdmin && <button className="primary-button" onClick={() => setEditingPlayer({ mode: 'add' })} type="button"><Icon name="plus" size={17} /> Adicionar jogador</button>} />
+      <PageHeading eyebrow={`${group.name.toUpperCase()} · ELENCO`} title="Elenco" description={isAdmin ? 'Administre jogadores, posições, camisas e consulte as estatísticas por período.' : 'Consulte os jogadores, posições e estatísticas registradas por período.'} action={isAdmin && <button className="primary-button" onClick={() => setEditingPlayer({ mode: 'add' })} type="button"><Icon name="plus" size={17} /> Adicionar jogador</button>} />
       <PeriodFilter filter={filter} />
       <section className="panel roster-panel">
         <div className="roster-toolbar">
@@ -902,15 +1440,37 @@ function GroupRoster({ group, matches, isAdmin, currentUserName, onSavePlayer, o
         <div className="roster-stat-list">
           {visiblePlayers.map((player) => {
             const playerStats = stats.get(player.id) ?? getEmptyStatistics()
+            const isCurrentUser = player.profileId ? player.profileId === currentUserId : player.name === currentUserName
+            const metaParts = [
+              player.role === 'goalkeeper' ? 'Goleiro' : 'Jogador',
+              player.position ? getPositionLabel(player.position) : null,
+              player.age ? `${player.age} anos` : null,
+              !player.active ? 'Inativo' : null,
+              isCurrentUser ? 'Você' : null,
+            ].filter(Boolean)
+
             return (
               <div className={`roster-stat-row ${!player.active ? 'is-inactive' : ''}`} key={player.id}>
                 <span className={`avatar avatar-${player.color}`}>{player.initials}</span>
-                <span className="player-info"><strong>{player.name}</strong><small>{player.role === 'goalkeeper' ? 'Goleiro' : 'Jogador'}{!player.active ? ' · Inativo' : ''}{player.name === currentUserName ? ' · Você' : ''}</small></span>
+                <span className="player-info">
+                  <strong>
+                    {player.name}
+                    {player.shirtNumber ? <span className="shirt-badge">#{player.shirtNumber}</span> : null}
+                  </strong>
+                  <small>{metaParts.join(' · ')}</small>
+                </span>
                 <span aria-label={`${playerStats.matches} partidas`} className="roster-stat-value" data-label="Jogos">{playerStats.matches}</span>
                 <span aria-label={`${playerStats.goals} gols`} className="roster-stat-value" data-label="Gols">{playerStats.goals}</span>
                 <span aria-label={`${playerStats.yellowCards} amarelos`} className="roster-stat-value" data-label="Amarelos">{playerStats.yellowCards}</span>
                 <span aria-label={`${playerStats.redCards} vermelhos`} className="roster-stat-value" data-label="Vermelhos">{playerStats.redCards}</span>
-                {isAdmin && <span className="roster-admin-actions"><button aria-label={`Alterar ${player.name}`} onClick={() => setEditingPlayer({ mode: 'edit', player })} type="button">Editar</button>{player.active && <button aria-label={`Remover ${player.name}`} onClick={() => setRemovingPlayer(player)} type="button">Remover</button>}</span>}
+                {isAdmin && (
+                  <span className="roster-admin-actions">
+                    <button aria-label={`Alterar ${player.name}`} onClick={() => setEditingPlayer({ mode: 'edit', player })} type="button">Editar</button>
+                    {player.active
+                      ? <button aria-label={`Remover ${player.name}`} onClick={() => setRemovingPlayer(player)} type="button">Remover</button>
+                      : <button aria-label={`Reativar ${player.name}`} onClick={() => onReactivatePlayer(player.id)} type="button">Reativar</button>}
+                  </span>
+                )}
               </div>
             )
           })}
@@ -926,19 +1486,56 @@ function GroupRoster({ group, matches, isAdmin, currentUserName, onSavePlayer, o
 
 function PlayerDialog({ player, onClose, onSave }) {
   const [error, setError] = useState('')
+  const [role, setRole] = useState(player?.role ?? 'player')
+  const [position, setPosition] = useState(player?.position ?? '')
+
   async function submit(event) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    const message = await onSave({ id: player?.id, name: data.get('name'), role: data.get('role') })
+    const message = await onSave({
+      id: player?.id,
+      name: data.get('name'),
+      role,
+      position: position || null,
+      age: data.get('age') || null,
+      shirtNumber: data.get('shirtNumber') || null,
+    })
     if (message) setError(message)
   }
+
   return (
     <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section aria-modal="true" className="create-dialog" role="dialog">
         <div className="dialog-heading"><div><span className="eyebrow">ELENCO DO GRUPO</span><h2>{player ? 'Editar jogador' : 'Adicionar jogador'}</h2></div><button aria-label="Fechar" className="dialog-close" onClick={onClose} type="button">×</button></div>
         <form onSubmit={submit}>
           <label>Nome<input autoFocus defaultValue={player?.name ?? ''} maxLength="80" name="name" required /></label>
-          <label>Função<select defaultValue={player?.role ?? 'player'} name="role"><option value="player">Jogador</option><option value="goalkeeper">Goleiro</option></select></label>
+          <div className="dialog-form-row">
+            <label>Função
+              <select
+                value={role}
+                onChange={(event) => {
+                  const nextRole = event.target.value
+                  setRole(nextRole)
+                  if (nextRole === 'goalkeeper' && !position) setPosition('GOL')
+                }}
+              >
+                <option value="player">Jogador</option>
+                <option value="goalkeeper">Goleiro</option>
+              </select>
+            </label>
+            <label>Posição (opcional)
+              <select value={position} onChange={(event) => setPosition(event.target.value)}>
+                <option value="">Não informada</option>
+                {PLAYER_POSITIONS.map((item) => (
+                  <option key={item.code} value={item.code}>{item.label}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="dialog-form-row">
+            <label>Idade (opcional)<input defaultValue={player?.age ?? ''} max="99" min="10" name="age" placeholder="Ex.: 28" type="number" /></label>
+            <label>Camisa (opcional)<input defaultValue={player?.shirtNumber ?? ''} max="99" min="1" name="shirtNumber" placeholder="Ex.: 10" type="number" /></label>
+          </div>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="dialog-actions"><button className="cancel-button" onClick={onClose} type="button">Cancelar</button><button className="primary-button" type="submit">Salvar</button></div>
         </form>
@@ -947,10 +1544,10 @@ function PlayerDialog({ player, onClose, onSave }) {
   )
 }
 
-function GroupStatistics({ group, matches }) {
+function GroupStatistics({ group, matches, groupPlayerStats }) {
   const filter = useMatchPeriod(matches)
   const finishedMatches = filter.filteredMatches.filter((match) => match.status === 'finished')
-  const summary = aggregateStatistics(finishedMatches)
+  const summary = buildGroupStatsMap(group, finishedMatches, groupPlayerStats, filter.mode)
   const totals = [...summary.byPlayer.values()]
   const goals = totals.reduce((sum, player) => sum + player.goals, 0)
   const yellowCards = totals.reduce((sum, player) => sum + player.yellowCards, 0)
@@ -972,7 +1569,7 @@ function GroupStatistics({ group, matches }) {
           ? topScorers.map((player, index) => <div className="scorer-row" key={player.playerId}><span className="scorer-position">{String(index + 1).padStart(2, '0')}</span><strong>{player.name}</strong><span className="scorer-goals"><b>{player.goals}</b> gols</span></div>)
           : <p className="empty-copy">Nenhum gol registrado em partidas finalizadas neste período.</p>}
       </section>
-      <p className="prototype-note">Registros de partidas agendadas ou em andamento não entram nas estatísticas oficiais.</p>
+      <p className="prototype-note">Registros de partidas agendadas, em andamento ou canceladas não entram nas estatísticas oficiais.</p>
     </>
   )
 }
