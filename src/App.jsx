@@ -35,18 +35,6 @@ import {
 import { isSupabaseConfigured } from './lib/supabase'
 import './App.css'
 
-const mainNavigation = [
-  { id: 'overview', label: 'Visão geral', icon: 'grid' },
-  { id: 'groups', label: 'Grupos', icon: 'users' },
-]
-
-const groupNavigation = [
-  { id: 'group-home', label: 'Resumo', icon: 'grid' },
-  { id: 'group-matches', label: 'Partidas', icon: 'calendar' },
-  { id: 'group-roster', label: 'Elenco', icon: 'users' },
-  { id: 'group-stats', label: 'Estatísticas', icon: 'chart' },
-]
-
 const avatarColors = ['lilac', 'peach', 'blue', 'green', 'wine']
 const recurringWeekdays = {
   'Todo domingo': 0,
@@ -136,18 +124,22 @@ function buildGroupStatsMap(group, matches, groupPlayerStats, filterMode) {
 }
 
 const iconPaths = {
+  home: <><path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z" /></>,
   grid: <><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" /></>,
   calendar: <><rect x="3.5" y="5" width="17" height="16" rx="2.5" /><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01" /></>,
   users: <><path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20" /><circle cx="9.5" cy="7" r="4" /><path d="M17 11a4 4 0 0 0 0-8M21 20v-1.5a4 4 0 0 0-3-3.87" /></>,
+  shield: <path d="M12 3.5 5 6.5v5.5c0 4.8 3 8.2 7 9.5 4-1.3 7-4.7 7-9.5V6.5z" />,
   chart: <><path d="M4 19.5h16M6.5 16v-4M12 16V6M17.5 16v-7" /><circle cx="6.5" cy="10" r="1" /><circle cx="17.5" cy="7" r="1" /></>,
-  bell: <><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></>,
-  pin: <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>,
-  clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
-  arrow: <><path d="M5 12h14M13 6l6 6-6 6" /></>,
+  trophy: <><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0zM7 6H4.5a1.5 1.5 0 0 0-1.5 1.5v1A3.5 3.5 0 0 0 6.5 12H7M17 6h2.5A1.5 1.5 0 0 1 21 7.5v1a3.5 3.5 0 0 1-3.5 3.5H17" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M5 20a7 7 0 0 1 14 0" /></>,
+  chevronRight: <path d="m9 6 6 6-6 6" />,
   back: <><path d="M19 12H5M11 18l-6-6 6-6" /></>,
+  arrow: <><path d="M5 12h14M13 6l6 6-6 6" /></>,
   check: <path d="m5 12 4 4L19 6" />,
   plus: <><path d="M12 5v14M5 12h14" /></>,
   search: <><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></>,
+  pin: <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>,
+  clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
   whistle: <><path d="M4 11h7a5 5 0 1 1-4.9 6H4zM11 11l1-4h5l2 4M16 7V4h3" /><circle cx="14" cy="15" r="1.5" /></>,
   goal: <><circle cx="12" cy="12" r="9" /><path d="m8 6 4 2 4-2M5 10l3 2-1 5m12-7-3 2 1 5m-8 1 3-2 3 2" /></>,
 }
@@ -162,7 +154,7 @@ function Icon({ name, size = 20, className }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.7"
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -172,7 +164,7 @@ function Icon({ name, size = 20, className }) {
 }
 
 function App({ session, signOut }) {
-  const [activePage, setActivePage] = useState('overview')
+  const [activePage, setActivePage] = useState('home')
   const [profile, setProfile] = useState(null)
   const [groups, setGroups] = useState([])
   const [selectedGroupId, setSelectedGroupId] = useState(null)
@@ -341,29 +333,64 @@ function App({ session, signOut }) {
 
   function navigateTo(page) {
     setActivePage(page)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  function openGroup(selectedGroup, page = 'group-home') {
+  function openGroupSection(page) {
+    if (!group) {
+      navigateTo('summary')
+      return
+    }
+    navigateTo(page)
+  }
+
+  function openGroup(selectedGroup, page = 'group-matches') {
     setSelectedGroupId(selectedGroup.id)
-    setActivePage(page)
+    navigateTo(page)
   }
 
   function openTodayItem(todayGroup, todayMatch) {
     setSelectedGroupId(todayGroup.id)
     if (todayMatch) {
       setSelectedMatchId(todayMatch.id)
-      setActivePage('match-detail')
+      navigateTo('match-detail')
       return
     }
-    setActivePage('group-home')
+    navigateTo('group-matches')
   }
 
-  function pageTitle() {
-    if (activePage === 'profile') return 'Meu perfil'
-    if (activePage === 'group-list-managed') return 'Grupos que você gerencia'
-    if (activePage === 'group-list-member') return 'Grupos que você faz parte'
-    if (activePage.startsWith('group-') || activePage === 'match-detail') return group?.name ?? 'Seus grupos'
-    return mainNavigation.find((item) => item.id === activePage)?.label ?? 'Visão geral'
+  function handleBackNavigation() {
+    if (activePage === 'match-detail') {
+      navigateTo('group-matches')
+      return
+    }
+    if (activePage === 'group-list-managed' || activePage === 'group-list-member') {
+      navigateTo('summary')
+      return
+    }
+    navigateTo('home')
+  }
+
+  function headerEyebrow() {
+    if (activePage === 'home') return 'GESTÃO ESPORTIVA'
+    if (activePage === 'profile' || activePage === 'summary' || activePage.startsWith('group-list-')) {
+      return `ÁREA PESSOAL · ${activeUserName.toUpperCase()}`
+    }
+    return group?.name?.toUpperCase() ?? 'BABA MANAGER'
+  }
+
+  function headerTitle() {
+    if (activePage === 'home') return 'Meu Futebol'
+    if (activePage === 'summary') return 'Resumo geral'
+    if (activePage === 'profile') return 'Perfil'
+    if (activePage === 'group-list-managed') return 'Grupos gerenciados'
+    if (activePage === 'group-list-member') return 'Grupos participantes'
+    if (activePage === 'group-matches') return 'Jogos'
+    if (activePage === 'group-roster') return 'Jogadores'
+    if (activePage === 'group-teams') return 'Equipes'
+    if (activePage === 'group-stats') return 'Estatísticas'
+    if (activePage === 'match-detail') return currentMatch?.title ?? 'Partida'
+    return 'Meu Futebol'
   }
 
   async function saveProfile(profileDetails) {
@@ -380,7 +407,7 @@ function App({ session, signOut }) {
       const id = await insertMatch(group, matchDetails, currentUserId)
       setSelectedMatchId(id)
       setMatchDialogOpen(false)
-      setActivePage('match-detail')
+      navigateTo('match-detail')
     })
   }
 
@@ -417,8 +444,8 @@ function App({ session, signOut }) {
       return runDatabaseAction(async () => {
         const newGroupId = await insertGroup(requestDetails)
         setSelectedGroupId(newGroupId)
-        setActivePage('group-home')
         setRequestDialogOpen(false)
+        navigateTo('home')
       })
     }
 
@@ -455,250 +482,415 @@ function App({ session, signOut }) {
     match: matches.find((match) => match.groupId === item.id && match.date === todayDate),
   }))
 
+  const isInInicioTab = activePage === 'home' || activePage === 'summary' || activePage.startsWith('group-list-')
+  const isInJogosTab = activePage === 'group-matches' || activePage === 'match-detail' || activePage === 'group-teams'
+  const isInJogadoresTab = activePage === 'group-roster'
+  const isInPerfilTab = activePage === 'profile'
+
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <a className="brand" href="#inicio" onClick={() => navigateTo('overview')} aria-label="KLIF Baba Manager — início">
-          <span className="brand-mark">K</span>
-          <span className="brand-copy"><strong>KLIF</strong><span>BABA MANAGER</span></span>
-        </a>
-        <div className="sidebar-label">MENU PRINCIPAL</div>
-        <nav className="side-nav" aria-label="Navegação principal">
-          {mainNavigation.map((item) => (
-            <button className={`nav-item ${activePage === item.id || (item.id === 'groups' && activePage.startsWith('group-')) || (item.id === 'groups' && activePage === 'match-detail') ? 'is-active' : ''}`} key={item.id} onClick={() => navigateTo(item.id)} type="button">
-              <Icon name={item.icon} size={19} /><span>{item.label}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <button className="profile-card" onClick={() => navigateTo('profile')} type="button">
-            <span className="avatar avatar-lilac">{activeUserName.slice(0, 2).toUpperCase()}</span>
-            <span className="profile-copy"><strong>{activeUserName}</strong><small>{isPlatformAdmin ? 'Administrador global' : 'Meu perfil'}</small></span>
-            <span className="profile-menu" aria-hidden="true">···</span>
-          </button>
-        </div>
-      </aside>
-
-      <main className="main-content">
-        <header className="topbar">
-          <div className="mobile-brand"><span className="brand-mark">K</span><span>KLIF <strong>BABA MANAGER</strong></span></div>
-          <div className="breadcrumb"><span>{activePage.startsWith('group-') || activePage === 'match-detail' ? group?.name ?? 'Seus grupos' : 'Área pessoal'}</span><span className="breadcrumb-divider">/</span><strong>{pageTitle()}</strong></div>
-          <div className="topbar-actions">
-            {!isInstalledPwa && (
-              <button className="pwa-install-pill" onClick={() => (installPromptEvent ? triggerInstallPrompt() : setInstallDialogOpen(true))} type="button">
-                Instalar app
+      <header className="app-topbar">
+        <div className="app-topbar-inner">
+          <div className="app-topbar-left">
+            {activePage !== 'home' && (
+              <button aria-label="Voltar" className="topbar-back-button" onClick={handleBackNavigation} type="button">
+                <Icon name="back" size={18} />
               </button>
             )}
-            <span className={`demo-pill ${isOnline ? '' : 'is-offline'}`}><span /> {isOnline ? 'Online' : 'Offline'}</span>
-            <button className="avatar avatar-lilac top-avatar" onClick={() => navigateTo('profile')} type="button" aria-label="Abrir meu perfil">{activeUserName.slice(0, 2).toUpperCase()}</button>
+            <div className="app-topbar-titles">
+              <span className="eyebrow">{headerEyebrow()}</span>
+              <h1>{headerTitle()}</h1>
+            </div>
           </div>
-        </header>
-
-        <div className="page-content">
-          {loadError && <section className="panel data-error" role="alert"><strong>Não foi possível carregar os dados.</strong><p>{loadError}</p><button className="outline-button" onClick={() => { setLoadError(''); setLoading(true); refreshData().catch((error) => setLoadError(error.message)).finally(() => setLoading(false)) }} type="button">Tentar novamente</button></section>}
-          {actionError && <p className="auth-error app-action-error" role="alert">{actionError}</p>}
-          {isLoading && <div className="panel loading-panel">Carregando seus dados...</div>}
-          {!isLoading && !loadError && activePage === 'overview' && (
-            <PersonalOverview
-              userName={activeUserName}
-              profile={profile}
-              isPlatformAdmin={isPlatformAdmin}
-              managedGroups={managedGroups}
-              memberGroups={memberGroups}
-              globalStats={globalStats}
-              todayItems={todayItems}
-              onOpenToday={openTodayItem}
-              onOpenGroups={navigateTo}
-            />
-          )}
-          {!isLoading && !loadError && activePage === 'groups' && (
-            <GroupsHub
-              managedGroups={managedGroups}
-              memberGroups={memberGroups}
-              isPlatformAdmin={isPlatformAdmin}
-              requests={groupRequests}
-              currentUserId={currentUserId}
-              onOpenRequest={() => setRequestDialogOpen(true)}
-              onOpenList={navigateTo}
-              onReview={reviewGroupRequest}
-              onDeleteRequest={deleteGroupRequest}
-            />
-          )}
-          {!isLoading && !loadError && activePage === 'group-list-managed' && <GroupList groups={managedGroups} heading="Grupos que você gerencia" role="Administrador" onBack={() => navigateTo('groups')} onOpen={openGroup} />}
-          {!isLoading && !loadError && activePage === 'group-list-member' && <GroupList groups={memberGroups} heading="Grupos que você faz parte" role="Jogador" onBack={() => navigateTo('groups')} onOpen={openGroup} />}
-          {!isLoading && !loadError && activePage === 'profile' && (
-            <ProfilePage
-              key={profile?.updated_at ?? profile?.id ?? 'profile'}
-              profile={profile}
-              userName={activeUserName}
-              isPlatformAdmin={isPlatformAdmin}
-              groupsManaged={managedGroups}
-              groupsJoined={memberGroups}
-              globalStats={globalStats}
-              isOnline={isOnline}
-              isInstalledPwa={isInstalledPwa}
-              canPromptInstall={Boolean(installPromptEvent)}
-              onOpenInstall={() => (installPromptEvent ? triggerInstallPrompt() : setInstallDialogOpen(true))}
-              onOpenGroups={navigateTo}
-              onSaveProfile={saveProfile}
-              email={session?.user?.email}
-              onSignOut={async () => {
-                const error = await signOut()
-                if (error) setActionError(error.message)
-              }}
-            />
-          )}
-          {!isLoading && !loadError && activePage.startsWith('group-') && !activePage.startsWith('group-list-') && group && (
-            <GroupWorkspace
-              page={activePage}
-              group={group}
-              matches={groupMatches}
-              groupPlayerStats={groupPlayerStats}
-              isGroupAdmin={canManageGroup}
-              currentUserId={currentUserId}
-              currentUserName={activeUserName}
-              onNavigate={navigateTo}
-              onBack={() => navigateTo('groups')}
-              onCreateMatch={() => setMatchDialogOpen(true)}
-              onOpenMatch={(matchId) => {
-                setSelectedMatchId(matchId)
-                setActivePage('match-detail')
-              }}
-              onSavePlayer={savePlayer}
-              onDeactivatePlayer={deactivatePlayer}
-              onReactivatePlayer={reactivatePlayer}
-            />
-          )}
-          {!isLoading && !loadError && activePage === 'match-detail' && currentMatch && (
-            <MatchDetail
-              key={currentMatch.id}
-              match={currentMatch}
-              group={group}
-              canManage={canManageGroup}
-              isPlatformAdmin={isPlatformAdmin}
-              onBack={() => navigateTo('group-matches')}
-              onSetAttendance={(playerId, attendance) => runDatabaseAction(() => setMatchAttendanceRpc(currentMatch.id, playerId, attendance))}
-              onConfirmDraw={(teamCount, linePlayersPerTeam, goalkeeperIds, linePlayerIds) =>
-                runDatabaseAction(() => confirmMatchDrawRpc(currentMatch.id, teamCount, linePlayersPerTeam, goalkeeperIds, linePlayerIds))}
-              onRegisterGoal={(playerId) => runDatabaseAction(() => registerGoalRpc(currentMatch.id, playerId))}
-              onRemoveGoal={(goalId) => runDatabaseAction(() => removeGoalRpc(goalId))}
-              onRemoveLastGoal={(playerId) => runDatabaseAction(() => removeLastGoalRpc(currentMatch.id, playerId))}
-              onSetPlayerGoals={(playerId, targetCount) => runDatabaseAction(() => setPlayerGoalsRpc(currentMatch.id, playerId, targetCount))}
-              onRegisterCard={(playerId, cardType) => runDatabaseAction(() => registerCardRpc(currentMatch.id, playerId, cardType))}
-              onRemoveCard={(cardId) => runDatabaseAction(() => removeCardRpc(cardId))}
-              onRemoveLastCard={(playerId, cardType) => runDatabaseAction(() => removeLastCardRpc(currentMatch.id, playerId, cardType))}
-              onStartMatch={() => runDatabaseAction(() => startMatchRpc(currentMatch.id))}
-              onFinishMatch={() => runDatabaseAction(() => finishMatchRpc(currentMatch.id))}
-              onCancelMatch={() => runDatabaseAction(() => cancelMatchRpc(currentMatch.id))}
-              onRefreshPlayers={() => runDatabaseAction(() => persistMatchRoster(currentMatch.id, group))}
-            />
-          )}
-          {!isLoading && !loadError && activePage.startsWith('group-') && !activePage.startsWith('group-list-') && !group && (
-            <EmptyState title="Você ainda não faz parte de nenhum grupo." actionLabel="Ver grupos" onAction={() => navigateTo('groups')} />
-          )}
-          {!isLoading && !loadError && activePage === 'match-detail' && !currentMatch && (
-            <EmptyState title="Partida não encontrada" actionLabel="Voltar às partidas" onAction={() => navigateTo('group-matches')} />
-          )}
+          <div className="app-topbar-right">
+            {groups.length > 1 && (
+              <label className="group-switcher">
+                <span className="sr-only">Grupo ativo</span>
+                <select
+                  aria-label="Selecionar grupo ativo"
+                  onChange={(event) => setSelectedGroupId(event.target.value)}
+                  value={group?.id ?? ''}
+                >
+                  {groups.map((item) => (
+                    <option key={item.id} value={item.id}>{item.name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {groups.length === 1 && activePage === 'home' && (
+              <button className="group-pill-button" onClick={() => navigateTo('summary')} type="button">
+                {group.name}
+              </button>
+            )}
+            <span className={`connection-dot ${isOnline ? '' : 'is-offline'}`} title={isOnline ? 'Online' : 'Offline'} />
+            <button
+              aria-label="Estatísticas e conquistas"
+              className="topbar-trophy-button"
+              onClick={() => openGroupSection('group-stats')}
+              type="button"
+            >
+              <Icon name="trophy" size={20} />
+            </button>
+          </div>
         </div>
+      </header>
 
-        {isRequestDialogOpen && <GroupRequestDialog isPlatformAdmin={isPlatformAdmin} onClose={() => setRequestDialogOpen(false)} onSubmit={submitGroupRequest} />}
-        {isMatchDialogOpen && (
-          <MatchDialog
+      <main className="app-main">
+        {loadError && (
+          <section className="panel data-error" role="alert">
+            <strong>Não foi possível carregar os dados.</strong>
+            <p>{loadError}</p>
+            <button
+              className="outline-button"
+              onClick={() => {
+                setLoadError('')
+                setLoading(true)
+                refreshData().catch((error) => setLoadError(error.message)).finally(() => setLoading(false))
+              }}
+              type="button"
+            >
+              Tentar novamente
+            </button>
+          </section>
+        )}
+        {actionError && <p className="auth-error app-action-error" role="alert">{actionError}</p>}
+        {isLoading && <div className="panel loading-panel">Carregando seus dados...</div>}
+
+        {!isLoading && !loadError && activePage === 'home' && (
+          <HomeMenu
+            group={group}
+            todayItems={todayItems}
+            onOpenToday={openTodayItem}
+            onOpenSummary={() => navigateTo('summary')}
+            onOpenSection={openGroupSection}
+            onOpenRequest={() => setRequestDialogOpen(true)}
+            isPlatformAdmin={isPlatformAdmin}
+          />
+        )}
+
+        {!isLoading && !loadError && activePage === 'summary' && (
+          <SummaryAndGroups
+            userName={activeUserName}
+            profile={profile}
+            activeGroup={group}
+            managedGroups={managedGroups}
+            memberGroups={memberGroups}
+            globalStats={globalStats}
+            isPlatformAdmin={isPlatformAdmin}
+            requests={groupRequests}
+            currentUserId={currentUserId}
+            onSelectGroup={(selected) => setSelectedGroupId(selected.id)}
+            onOpenGroup={openGroup}
+            onOpenList={navigateTo}
+            onOpenRequest={() => setRequestDialogOpen(true)}
+            onReview={reviewGroupRequest}
+            onDeleteRequest={deleteGroupRequest}
+          />
+        )}
+
+        {!isLoading && !loadError && activePage === 'group-list-managed' && (
+          <GroupList
+            groups={managedGroups}
+            heading="Grupos que você gerencia"
+            role="Administrador"
+            onBack={() => navigateTo('summary')}
+            onOpen={openGroup}
+          />
+        )}
+
+        {!isLoading && !loadError && activePage === 'group-list-member' && (
+          <GroupList
+            groups={memberGroups}
+            heading="Grupos que você faz parte"
+            role="Jogador"
+            onBack={() => navigateTo('summary')}
+            onOpen={openGroup}
+          />
+        )}
+
+        {!isLoading && !loadError && activePage === 'group-matches' && group && (
+          <GroupMatches
             group={group}
             matches={groupMatches}
-            onClose={() => setMatchDialogOpen(false)}
-            onCreate={createMatch}
-          />
-        )}
-        {isInstallDialogOpen && (
-          <PwaInstallDialog
-            canPromptInstall={Boolean(installPromptEvent)}
-            isInstalled={isInstalledPwa}
-            onPromptInstall={triggerInstallPrompt}
-            onClose={() => setInstallDialogOpen(false)}
+            isAdmin={canManageGroup}
+            onCreateMatch={() => setMatchDialogOpen(true)}
+            onOpenMatch={(matchId) => {
+              setSelectedMatchId(matchId)
+              navigateTo('match-detail')
+            }}
           />
         )}
 
-        <nav className="mobile-nav mobile-main-nav" aria-label="Navegação principal mobile">
-          {mainNavigation.map((item) => (
-            <button className={`mobile-nav-item ${activePage === item.id || (item.id === 'groups' && activePage.startsWith('group-')) || (item.id === 'groups' && activePage === 'match-detail') ? 'is-active' : ''}`} key={item.id} onClick={() => navigateTo(item.id)} type="button">
-              <Icon name={item.icon} size={20} /><span>{item.label}</span>
+        {!isLoading && !loadError && activePage === 'group-roster' && group && (
+          <GroupRoster
+            group={group}
+            matches={groupMatches}
+            groupPlayerStats={groupPlayerStats}
+            isAdmin={canManageGroup}
+            currentUserId={currentUserId}
+            currentUserName={activeUserName}
+            onSavePlayer={savePlayer}
+            onDeactivatePlayer={deactivatePlayer}
+            onReactivatePlayer={reactivatePlayer}
+          />
+        )}
+
+        {!isLoading && !loadError && activePage === 'group-teams' && group && (
+          <GroupTeamsHub
+            matches={groupMatches}
+            canManage={canManageGroup}
+            onCreateMatch={() => setMatchDialogOpen(true)}
+            onOpenMatch={(matchId) => {
+              setSelectedMatchId(matchId)
+              navigateTo('match-detail')
+            }}
+            onConfirmDraw={(matchId, teamCount, linePlayersPerTeam, goalkeeperIds, linePlayerIds) =>
+              runDatabaseAction(() => confirmMatchDrawRpc(matchId, teamCount, linePlayersPerTeam, goalkeeperIds, linePlayerIds))}
+          />
+        )}
+
+        {!isLoading && !loadError && activePage === 'group-stats' && group && (
+          <GroupStatistics group={group} matches={groupMatches} groupPlayerStats={groupPlayerStats} />
+        )}
+
+        {!isLoading && !loadError && activePage === 'match-detail' && currentMatch && group && (
+          <MatchDetail
+            key={currentMatch.id}
+            match={currentMatch}
+            group={group}
+            canManage={canManageGroup}
+            isPlatformAdmin={isPlatformAdmin}
+            onSetAttendance={(playerId, attendance) => runDatabaseAction(() => setMatchAttendanceRpc(currentMatch.id, playerId, attendance))}
+            onConfirmDraw={(teamCount, linePlayersPerTeam, goalkeeperIds, linePlayerIds) =>
+              runDatabaseAction(() => confirmMatchDrawRpc(currentMatch.id, teamCount, linePlayersPerTeam, goalkeeperIds, linePlayerIds))}
+            onRegisterGoal={(playerId) => runDatabaseAction(() => registerGoalRpc(currentMatch.id, playerId))}
+            onRemoveGoal={(goalId) => runDatabaseAction(() => removeGoalRpc(goalId))}
+            onRemoveLastGoal={(playerId) => runDatabaseAction(() => removeLastGoalRpc(currentMatch.id, playerId))}
+            onSetPlayerGoals={(playerId, targetCount) => runDatabaseAction(() => setPlayerGoalsRpc(currentMatch.id, playerId, targetCount))}
+            onRegisterCard={(playerId, cardType) => runDatabaseAction(() => registerCardRpc(currentMatch.id, playerId, cardType))}
+            onRemoveCard={(cardId) => runDatabaseAction(() => removeCardRpc(cardId))}
+            onRemoveLastCard={(playerId, cardType) => runDatabaseAction(() => removeLastCardRpc(currentMatch.id, playerId, cardType))}
+            onStartMatch={() => runDatabaseAction(() => startMatchRpc(currentMatch.id))}
+            onFinishMatch={() => runDatabaseAction(() => finishMatchRpc(currentMatch.id))}
+            onCancelMatch={() => runDatabaseAction(() => cancelMatchRpc(currentMatch.id))}
+            onRefreshPlayers={() => runDatabaseAction(() => persistMatchRoster(currentMatch.id, group))}
+          />
+        )}
+
+        {!isLoading && !loadError && activePage === 'profile' && (
+          <ProfilePage
+            key={profile?.updated_at ?? profile?.id ?? 'profile'}
+            profile={profile}
+            userName={activeUserName}
+            isPlatformAdmin={isPlatformAdmin}
+            groupsManaged={managedGroups}
+            groupsJoined={memberGroups}
+            globalStats={globalStats}
+            isOnline={isOnline}
+            isInstalledPwa={isInstalledPwa}
+            canPromptInstall={Boolean(installPromptEvent)}
+            onOpenInstall={() => (installPromptEvent ? triggerInstallPrompt() : setInstallDialogOpen(true))}
+            onOpenGroups={navigateTo}
+            onSaveProfile={saveProfile}
+            email={session?.user?.email}
+            onSignOut={async () => {
+              const error = await signOut()
+              if (error) setActionError(error.message)
+            }}
+          />
+        )}
+
+        {!isLoading && !loadError && (activePage === 'group-matches' || activePage === 'group-roster' || activePage === 'group-teams' || activePage === 'group-stats') && !group && (
+          <EmptyState
+            title="Você ainda não faz parte de nenhum grupo."
+            actionLabel={isPlatformAdmin ? 'Criar primeiro grupo' : 'Ver grupos e solicitar'}
+            onAction={() => navigateTo('summary')}
+          />
+        )}
+
+        {!isLoading && !loadError && activePage === 'match-detail' && !currentMatch && (
+          <EmptyState title="Partida não encontrada" actionLabel="Voltar aos jogos" onAction={() => navigateTo('group-matches')} />
+        )}
+      </main>
+
+      <nav aria-label="Navegação principal" className="app-footer-nav">
+        <div className="app-footer-inner">
+          <button
+            className={`footer-nav-item ${isInInicioTab ? 'is-active' : ''}`}
+            onClick={() => navigateTo('home')}
+            type="button"
+          >
+            <Icon name="home" size={20} />
+            <span>Início</span>
+          </button>
+          <button
+            className={`footer-nav-item ${isInJogosTab ? 'is-active' : ''}`}
+            onClick={() => openGroupSection('group-matches')}
+            type="button"
+          >
+            <Icon name="calendar" size={20} />
+            <span>Jogos</span>
+          </button>
+          <button
+            className={`footer-nav-item ${isInJogadoresTab ? 'is-active' : ''}`}
+            onClick={() => openGroupSection('group-roster')}
+            type="button"
+          >
+            <Icon name="users" size={20} />
+            <span>Jogadores</span>
+          </button>
+          <button
+            className={`footer-nav-item ${isInPerfilTab ? 'is-active' : ''}`}
+            onClick={() => navigateTo('profile')}
+            type="button"
+          >
+            <Icon name="user" size={20} />
+            <span>Perfil</span>
+          </button>
+        </div>
+      </nav>
+
+      {isRequestDialogOpen && <GroupRequestDialog isPlatformAdmin={isPlatformAdmin} onClose={() => setRequestDialogOpen(false)} onSubmit={submitGroupRequest} />}
+      {isMatchDialogOpen && group && (
+        <MatchDialog
+          group={group}
+          matches={groupMatches}
+          onClose={() => setMatchDialogOpen(false)}
+          onCreate={createMatch}
+        />
+      )}
+      {isInstallDialogOpen && (
+        <PwaInstallDialog
+          canPromptInstall={Boolean(installPromptEvent)}
+          isInstalled={isInstalledPwa}
+          onPromptInstall={triggerInstallPrompt}
+          onClose={() => setInstallDialogOpen(false)}
+        />
+      )}
+    </div>
+  )
+}
+
+function HomeMenu({
+  group,
+  todayItems,
+  onOpenToday,
+  onOpenSummary,
+  onOpenSection,
+  onOpenRequest,
+  isPlatformAdmin,
+}) {
+  const menuItems = [
+    {
+      id: 'summary',
+      title: 'Início',
+      description: 'Resumo geral e grupos',
+      icon: 'grid',
+      onClick: onOpenSummary,
+    },
+    {
+      id: 'matches',
+      title: 'Jogos',
+      description: 'Partidas e resultados',
+      icon: 'calendar',
+      onClick: () => onOpenSection('group-matches'),
+    },
+    {
+      id: 'roster',
+      title: 'Jogadores',
+      description: 'Elenco e cadastros',
+      icon: 'users',
+      onClick: () => onOpenSection('group-roster'),
+    },
+    {
+      id: 'teams',
+      title: 'Equipes',
+      description: 'Times e escalações',
+      icon: 'shield',
+      onClick: () => onOpenSection('group-teams'),
+    },
+    {
+      id: 'stats',
+      title: 'Estatísticas',
+      description: 'Desempenho e histórico',
+      icon: 'chart',
+      onClick: () => onOpenSection('group-stats'),
+    },
+  ]
+
+  return (
+    <div className="home-menu-screen">
+      {todayItems.length > 0 && (
+        <div className="today-quick-list">
+          {todayItems.map(({ group: todayGroup, match }) => (
+            <button
+              className="today-quick-banner"
+              key={todayGroup.id}
+              onClick={() => onOpenToday(todayGroup, match)}
+              type="button"
+            >
+              <span className="today-badge">HOJE · {todayGroup.time}</span>
+              <span className="today-quick-text">
+                <strong>{todayGroup.name}</strong>
+                <small>{match ? 'Abrir registro da partida' : 'Partida programada'}</small>
+              </span>
+              <Icon className="menu-chevron" name="chevronRight" size={18} />
             </button>
           ))}
-          <button className={`mobile-nav-item ${activePage === 'profile' ? 'is-active' : ''}`} onClick={() => navigateTo('profile')} type="button">
-            <span className="mobile-user-initials">{activeUserName.slice(0, 2).toUpperCase()}</span><span>Meu perfil</span>
-          </button>
-        </nav>
-      </main>
-    </div>
-  )
-}
-
-function PageHeading({ eyebrow, title, description, action }) {
-  return (
-    <div className="page-heading">
-      <div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>
-      {action}
-    </div>
-  )
-}
-
-function StatCard({ icon, label, value, detail, tone = 'purple', onClick }) {
-  const contents = (
-    <>
-      <span className={`stat-icon ${tone}`}><Icon name={icon} size={19} /></span>
-      <span className="stat-label">{label}</span>
-      <strong className="stat-value">{value}</strong>
-      <span className="stat-detail">{detail}</span>
-    </>
-  )
-  return onClick
-    ? <button className="stat-card personal-stat-card" onClick={onClick} type="button">{contents}</button>
-    : <article className="stat-card">{contents}</article>
-}
-
-function PersonalOverview({ userName, profile, isPlatformAdmin, managedGroups, memberGroups, globalStats, todayItems, onOpenToday, onOpenGroups }) {
-  const positionLabel = getPositionLabel(profile?.position)
-  return (
-    <>
-      <PageHeading
-        eyebrow={`ÁREA PESSOAL · ${userName.toUpperCase()}`}
-        title="Visão geral"
-        description={positionLabel ? `${positionLabel} · Um resumo dos seus grupos, estatísticas globais e agenda de hoje.` : 'Um resumo dos seus grupos, estatísticas globais e agenda de hoje.'}
-      />
-      {todayItems.length > 0 && (
-        <section className="today-matches panel" aria-label="Partidas de hoje">
-          <div className="today-matches-heading">
-            <div><span className="today-matches-label"><Icon name="calendar" size={15} /> AGENDA DE HOJE</span><h2>{todayItems.length === 1 ? 'Você tem uma partida hoje' : `Você tem ${todayItems.length} partidas hoje`}</h2></div>
-          </div>
-          <div className="today-match-list">
-            {todayItems.map(({ group, match }) => (
-              <button className="today-match-link" key={group.id} onClick={() => onOpenToday(group, match)} type="button">
-                <span className="today-match-icon"><Icon name="whistle" size={18} /></span>
-                <span className="today-match-info"><strong>{group.name}</strong><small>Hoje às {group.time} · {match ? 'Partida criada' : 'Partida programada'}</small></span>
-                <span className="today-match-action">{match ? 'Abrir partida' : 'Ver grupo'} <Icon name="arrow" size={15} /></span>
-              </button>
-            ))}
-          </div>
-        </section>
+        </div>
       )}
-      {isPlatformAdmin && <div className="personal-role-note"><span className="role-tag role-platform">Administrador global da plataforma</span></div>}
-      <section className="stats-grid stats-grid-large personal-stats-grid" aria-label="Resumo pessoal">
-        <StatCard icon="users" label="Grupos que você faz parte" value={memberGroups.length} detail="Ver grupos" tone="purple" onClick={() => onOpenGroups('group-list-member')} />
-        <StatCard icon="whistle" label="Grupos que você administra" value={managedGroups.length} detail="Ver grupos" tone="wine" onClick={() => onOpenGroups('group-list-managed')} />
-        <StatCard icon="calendar" label="Partidas globais" value={globalStats?.matches_played ?? 0} detail="em partidas finalizadas" tone="lavender" />
-        <StatCard icon="goal" label="Gols globais" value={globalStats?.goals_count ?? 0} detail={`${globalStats?.yellow_cards_count ?? 0} amarelos · ${globalStats?.red_cards_count ?? 0} vermelhos`} tone="dark" />
-      </section>
-      <p className="prototype-note">As estatísticas globais consolidam automaticamente os dados de partidas finalizadas dos grupos vinculados ao seu perfil.</p>
-    </>
+
+      {!group && (
+        <button className="setup-group-banner" onClick={onOpenRequest} type="button">
+          <span className="menu-icon-wrap"><Icon name="plus" size={22} /></span>
+          <span className="menu-card-copy">
+            <strong>{isPlatformAdmin ? 'Criar seu primeiro grupo' : 'Solicitar criação de grupo'}</strong>
+            <small>Cadastre o grupo do seu baba para liberar jogos, elenco e sorteios.</small>
+          </span>
+          <Icon className="menu-chevron" name="chevronRight" size={18} />
+        </button>
+      )}
+
+      <nav aria-label="Menu principal" className="home-menu-list">
+        {menuItems.map((item) => (
+          <button className="home-menu-card" key={item.id} onClick={item.onClick} type="button">
+            <span className="menu-icon-wrap">
+              <Icon name={item.icon} size={22} />
+            </span>
+            <span className="menu-card-copy">
+              <strong>{item.title}</strong>
+              <small>{item.description}</small>
+            </span>
+            <Icon className="menu-chevron" name="chevronRight" size={18} />
+          </button>
+        ))}
+      </nav>
+    </div>
   )
 }
 
-function GroupsHub({ managedGroups, memberGroups, isPlatformAdmin, requests, currentUserId, onOpenRequest, onOpenList, onReview, onDeleteRequest }) {
+function SummaryAndGroups({
+  userName,
+  profile,
+  activeGroup,
+  managedGroups,
+  memberGroups,
+  globalStats,
+  isPlatformAdmin,
+  requests,
+  currentUserId,
+  onSelectGroup,
+  onOpenGroup,
+  onOpenList,
+  onOpenRequest,
+  onReview,
+  onDeleteRequest,
+}) {
   const [requestToDelete, setRequestToDelete] = useState(null)
   const [deleteError, setDeleteError] = useState('')
   const myRequests = requests.filter((request) => request.requesterId === currentUserId)
   const pendingRequests = requests.filter((request) => request.status === 'pending')
+  const positionLabel = getPositionLabel(profile?.position)
 
   async function confirmRequestDeletion() {
     if (!requestToDelete) return
@@ -712,55 +904,134 @@ function GroupsHub({ managedGroups, memberGroups, isPlatformAdmin, requests, cur
   }
 
   return (
-    <>
-      <PageHeading
-        eyebrow="SEUS ESPAÇOS"
-        title="Grupos"
-        description="Escolha se quer gerenciar um grupo ou acessar um grupo como jogador."
-      />
+    <div className="screen-stack">
+      <section className="panel summary-hero-panel">
+        <div>
+          <span className="eyebrow">SEUS NÚMEROS GLOBAIS</span>
+          <h2>{userName}</h2>
+          <p>{positionLabel ? `${positionLabel} · ` : ''}Dados consolidados em partidas finalizadas.</p>
+        </div>
+        <div className="profile-global-grid">
+          <div><small>Partidas</small><strong>{globalStats?.matches_played ?? 0}</strong></div>
+          <div><small>Gols</small><strong>{globalStats?.goals_count ?? 0}</strong></div>
+          <div><small>Amarelos</small><strong>{globalStats?.yellow_cards_count ?? 0}</strong></div>
+          <div><small>Vermelhos</small><strong>{globalStats?.red_cards_count ?? 0}</strong></div>
+        </div>
+      </section>
+
       <section className="groups-choice-grid">
         <button className="panel groups-choice-card" onClick={() => onOpenList('group-list-managed')} type="button">
-          <span className="groups-choice-icon"><Icon name="whistle" size={23} /></span>
-          <span className="eyebrow">ADMINISTRAÇÃO</span>
-          <strong>Grupos que você gerencia</strong>
-          <span className="groups-choice-meta">{managedGroups.length} {managedGroups.length === 1 ? 'grupo' : 'grupos'}</span>
-          <span className="groups-choice-open">Abrir lista <Icon name="arrow" size={16} /></span>
+          <span className="menu-icon-wrap"><Icon name="whistle" size={20} /></span>
+          <span className="menu-card-copy">
+            <strong>Grupos que você gerencia</strong>
+            <small>{managedGroups.length} {managedGroups.length === 1 ? 'grupo' : 'grupos'}</small>
+          </span>
+          <Icon className="menu-chevron" name="chevronRight" size={18} />
         </button>
-        <button className="panel groups-choice-card member-choice" onClick={() => onOpenList('group-list-member')} type="button">
-          <span className="groups-choice-icon"><Icon name="users" size={23} /></span>
-          <span className="eyebrow">PARTICIPAÇÃO</span>
-          <strong>Grupos que você faz parte</strong>
-          <span className="groups-choice-meta">{memberGroups.length} {memberGroups.length === 1 ? 'grupo' : 'grupos'}</span>
-          <span className="groups-choice-open">Abrir lista <Icon name="arrow" size={16} /></span>
+        <button className="panel groups-choice-card" onClick={() => onOpenList('group-list-member')} type="button">
+          <span className="menu-icon-wrap"><Icon name="users" size={20} /></span>
+          <span className="menu-card-copy">
+            <strong>Grupos que você faz parte</strong>
+            <small>{memberGroups.length} {memberGroups.length === 1 ? 'grupo' : 'grupos'}</small>
+          </span>
+          <Icon className="menu-chevron" name="chevronRight" size={18} />
         </button>
       </section>
-      <section className="group-request-box">
-        <div><span className="eyebrow">{isPlatformAdmin ? 'ADMINISTRADOR GLOBAL' : 'QUER CRIAR UM GRUPO?'}</span><p>{isPlatformAdmin ? 'Cadastre o grupo diretamente. Você será adicionado como administrador e jogador.' : 'Envie os dados do novo grupo para aprovação do administrador global.'}</p></div>
-        <button className="primary-button" onClick={onOpenRequest} type="button"><Icon name="plus" size={17} /> {isPlatformAdmin ? 'Criar grupo' : 'Solicitar criação'}</button>
+
+      {activeGroup && (
+        <section className="panel active-group-panel">
+          <div>
+            <span className="eyebrow">GRUPO ATIVO</span>
+            <h2>{activeGroup.name}</h2>
+            <p>{activeGroup.weekday} às {activeGroup.time}{activeGroup.location ? ` · ${activeGroup.location}` : ''}</p>
+          </div>
+          <button className="outline-button" onClick={() => onOpenGroup(activeGroup, 'group-matches')} type="button">
+            Abrir jogos
+          </button>
+        </section>
+      )}
+
+      {managedGroups.length + memberGroups.length > 0 && (
+        <section className="panel group-quick-select-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="eyebrow">ALTERNAR GRUPO</span>
+              <h2>Grupos disponíveis</h2>
+            </div>
+          </div>
+          <div className="group-chip-list">
+            {[...new Map([...managedGroups, ...memberGroups].map((item) => [item.id, item])).values()].map((item) => (
+              <button
+                className={`group-chip ${activeGroup?.id === item.id ? 'is-active' : ''}`}
+                key={item.id}
+                onClick={() => onSelectGroup(item)}
+                type="button"
+              >
+                {item.name}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="panel group-request-box">
+        <div>
+          <span className="eyebrow">{isPlatformAdmin ? 'ADMINISTRADOR GLOBAL' : 'NOVO GRUPO'}</span>
+          <p>{isPlatformAdmin ? 'Cadastre um grupo diretamente. Você entra como administrador e jogador.' : 'Envie os dados do grupo para aprovação do administrador global.'}</p>
+        </div>
+        <button className="primary-button" onClick={onOpenRequest} type="button">
+          <Icon name="plus" size={17} /> {isPlatformAdmin ? 'Criar grupo' : 'Solicitar criação'}
+        </button>
       </section>
+
       {myRequests.map((request) => (
         <section className="panel request-status-card" key={request.id}>
-          <div><span className="eyebrow">SOLICITAÇÃO DE GRUPO</span><h2>{request.name}</h2><p>Solicitada por você · {request.weekday} às {request.time}</p></div>
+          <div>
+            <span className="eyebrow">SOLICITAÇÃO DE GRUPO</span>
+            <h2>{request.name}</h2>
+            <p>Solicitada por você · {request.weekday} às {request.time}</p>
+          </div>
           <div className="request-status-actions">
-            <span className={`request-status request-${request.status}`}>{request.status === 'pending' ? 'Aguardando aprovação' : request.status === 'approved' ? 'Aprovada' : 'Recusada'}</span>
-            {request.status === 'pending' && <button className="reject-button" onClick={() => { setDeleteError(''); setRequestToDelete(request) }} type="button">Cancelar solicitação</button>}
+            <span className={`request-status request-${request.status}`}>
+              {request.status === 'pending' ? 'Aguardando aprovação' : request.status === 'approved' ? 'Aprovada' : 'Recusada'}
+            </span>
+            {request.status === 'pending' && (
+              <button className="reject-button" onClick={() => { setDeleteError(''); setRequestToDelete(request) }} type="button">
+                Cancelar
+              </button>
+            )}
           </div>
         </section>
       ))}
+
       {isPlatformAdmin && pendingRequests.length > 0 && (
-        <details className="panel approval-queue">
-          <summary><span>Solicitações para aprovação</span><span className="queue-count">{pendingRequests.length} pendentes</span></summary>
+        <details className="panel approval-queue" open>
+          <summary><span>Solicitações pendentes</span><span className="queue-count">{pendingRequests.length}</span></summary>
           {pendingRequests.map((request) => (
             <div className="approval-request" key={request.id}>
-              <div><strong>{request.name}</strong><p>Solicitado por {request.requesterName} · {request.weekday}, {request.time}{request.location ? ` · ${request.location}` : ''}</p></div>
+              <div>
+                <strong>{request.name}</strong>
+                <p>Solicitado por {request.requesterName} · {request.weekday}, {request.time}{request.location ? ` · ${request.location}` : ''}</p>
+              </div>
               {request.requesterId !== currentUserId
-                ? <div className="approval-actions"><button className="reject-button" onClick={() => onReview(request.id, false)} type="button">Recusar</button><button className="approve-button" onClick={() => onReview(request.id, true)} type="button">Aprovar grupo</button><button className="danger-button" onClick={() => { setDeleteError(''); setRequestToDelete(request) }} type="button">Excluir</button></div>
-                : <div className="approval-actions"><span className="self-approval-note">Esta é sua solicitação.</span><button className="danger-button" onClick={() => { setDeleteError(''); setRequestToDelete(request) }} type="button">Excluir</button></div>}
+                ? (
+                  <div className="approval-actions">
+                    <button className="reject-button" onClick={() => onReview(request.id, false)} type="button">Recusar</button>
+                    <button className="approve-button" onClick={() => onReview(request.id, true)} type="button">Aprovar</button>
+                    <button className="danger-button" onClick={() => { setDeleteError(''); setRequestToDelete(request) }} type="button">Excluir</button>
+                  </div>
+                )
+                : (
+                  <div className="approval-actions">
+                    <span className="self-approval-note">Sua solicitação</span>
+                    <button className="danger-button" onClick={() => { setDeleteError(''); setRequestToDelete(request) }} type="button">Excluir</button>
+                  </div>
+                )}
             </div>
           ))}
         </details>
       )}
-      <p className="prototype-note">Administradores globais podem aprovar vários grupos. Não há limite de grupos por administrador global.</p>
+
       {requestToDelete && (
         <ConfirmDialog
           title={requestToDelete.requesterId === currentUserId ? 'Cancelar esta solicitação?' : `Excluir solicitação de ${requestToDelete.requesterName}?`}
@@ -771,31 +1042,87 @@ function GroupsHub({ managedGroups, memberGroups, isPlatformAdmin, requests, cur
           onConfirm={confirmRequestDeletion}
         />
       )}
-    </>
+    </div>
   )
 }
 
 function GroupList({ groups, heading, role, onBack, onOpen }) {
   return (
-    <>
-      <PageHeading
-        eyebrow="GRUPOS"
-        title={heading}
-        description={role === 'Administrador' ? 'Acesse as ferramentas de cada grupo que você administra.' : 'Abra um grupo para consultar partidas, elenco e estatísticas.'}
-        action={<button className="outline-button" onClick={onBack} type="button"><Icon name="back" size={16} /> Voltar</button>}
-      />
+    <div className="screen-stack">
+      <div className="screen-toolbar">
+        <p className="screen-subtitle">{heading}</p>
+        <button className="outline-button" onClick={onBack} type="button"><Icon name="back" size={16} /> Voltar</button>
+      </div>
       {groups.length ? (
         <div className="group-list-grid">
           {groups.map((group) => (
-            <article className="panel group-list-card" key={group.id}>
-              <span className="group-card-icon"><Icon name="whistle" size={21} /></span>
-              <div><span className="eyebrow">{role.toUpperCase()}</span><h2>{group.name}</h2><p>{group.weekday} · {group.time}</p><small>{group.players.filter((player) => player.active).length} jogadores · Administradores: {group.adminIds.map((id) => group.adminNames[id] ?? 'Administrador').join(', ')}</small></div>
-              <button className="group-open-button" onClick={() => onOpen(group)} type="button">{role === 'Administrador' ? 'Gerenciar grupo' : 'Acessar grupo'} <Icon name="arrow" size={16} /></button>
-            </article>
+            <button className="home-menu-card" key={group.id} onClick={() => onOpen(group, 'group-matches')} type="button">
+              <span className="menu-icon-wrap"><Icon name="whistle" size={20} /></span>
+              <span className="menu-card-copy">
+                <strong>{group.name}</strong>
+                <small>{role} · {group.weekday} às {group.time} · {group.players.filter((player) => player.active).length} jogadores</small>
+              </span>
+              <Icon className="menu-chevron" name="chevronRight" size={18} />
+            </button>
           ))}
         </div>
-      ) : <EmptyState title="Nenhum grupo nesta lista." actionLabel="Voltar aos grupos" onAction={onBack} />}
-    </>
+      ) : <EmptyState title="Nenhum grupo nesta lista." actionLabel="Voltar" onAction={onBack} />}
+    </div>
+  )
+}
+
+function GroupTeamsHub({ matches, canManage, onCreateMatch, onOpenMatch, onConfirmDraw }) {
+  const sortedMatches = [...matches].sort((a, b) => b.date.localeCompare(a.date))
+  const defaultMatch = sortedMatches.find((m) => m.status === 'in_progress')
+    ?? sortedMatches.find((m) => m.status === 'scheduled')
+    ?? sortedMatches[0]
+  const [selectedId, setSelectedId] = useState(defaultMatch?.id ?? '')
+  const activeMatch = sortedMatches.find((m) => m.id === selectedId) ?? defaultMatch
+
+  if (!activeMatch) {
+    return (
+      <div className="screen-stack">
+        <EmptyState
+          title="Nenhuma partida registrada para montar times."
+          actionLabel={canManage ? 'Registrar partida' : undefined}
+          onAction={canManage ? onCreateMatch : undefined}
+        />
+      </div>
+    )
+  }
+
+  const isClosed = activeMatch.status === 'finished' || activeMatch.status === 'cancelled'
+  const presentCount = activeMatch.players.filter((p) => p.attendance).length
+
+  return (
+    <div className="screen-stack">
+      <section className="panel teams-selector-panel">
+        <label>
+          Partida selecionada
+          <select value={activeMatch.id} onChange={(event) => setSelectedId(event.target.value)}>
+            {sortedMatches.map((match) => (
+              <option key={match.id} value={match.id}>
+                {match.title} · {formatDate(match.date, { day: '2-digit', month: '2-digit', year: 'numeric' })} ({getMatchStatusLabel(match.status)})
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="teams-selector-meta">
+          <span>{presentCount} presentes confirmados</span>
+          <button className="outline-button" onClick={() => onOpenMatch(activeMatch.id)} type="button">
+            Abrir presença e eventos
+          </button>
+        </div>
+      </section>
+
+      <MatchDrawSection
+        key={`${activeMatch.id}-${activeMatch.drawVersion}`}
+        match={activeMatch}
+        canEdit={canManage && !isClosed}
+        onConfirmDraw={(teamCount, linePlayersPerTeam, goalkeeperIds, linePlayerIds) =>
+          onConfirmDraw(activeMatch.id, teamCount, linePlayersPerTeam, goalkeeperIds, linePlayerIds)}
+      />
+    </div>
   )
 }
 
@@ -851,12 +1178,11 @@ function ProfilePage({
   }
 
   return (
-    <>
-      <PageHeading eyebrow="ÁREA PESSOAL" title="Meu perfil" description="Seus dados pessoais, informações esportivas, estatísticas globais e aplicativo." />
+    <div className="screen-stack">
       <section className="panel profile-detail-card">
         <span className="avatar avatar-lilac profile-large-avatar">{userName.slice(0, 2).toUpperCase()}</span>
         <div className="profile-detail-info">
-          <span className="eyebrow">USUÁRIO</span>
+          <span className="eyebrow">JOGADOR</span>
           <h2>{userName}</h2>
           <p>{email}</p>
           <div className="profile-roles">
@@ -872,7 +1198,7 @@ function ProfilePage({
       <section className="panel profile-edit-panel">
         <div className="panel-heading">
           <div>
-            <span className="eyebrow">DADOS DO JOGADOR</span>
+            <span className="eyebrow">FICHA DO ATLETA</span>
             <h2>Editar perfil</h2>
           </div>
         </div>
@@ -927,12 +1253,12 @@ function ProfilePage({
       <section className="panel profile-global-stats">
         <div className="panel-heading">
           <div>
-            <span className="eyebrow">ESTATÍSTICAS GLOBAIS CONSOLIDADAS</span>
-            <h2>Seu histórico na plataforma</h2>
+            <span className="eyebrow">CARREIRA GLOBAL</span>
+            <h2>Estatísticas consolidadas</h2>
           </div>
         </div>
         <div className="profile-global-grid">
-          <div><small>Partidas jogadas</small><strong>{globalStats?.matches_played ?? 0}</strong></div>
+          <div><small>Partidas</small><strong>{globalStats?.matches_played ?? 0}</strong></div>
           <div><small>Gols</small><strong>{globalStats?.goals_count ?? 0}</strong></div>
           <div><small>Amarelos</small><strong>{globalStats?.yellow_cards_count ?? 0}</strong></div>
           <div><small>Vermelhos</small><strong>{globalStats?.red_cards_count ?? 0}</strong></div>
@@ -940,19 +1266,25 @@ function ProfilePage({
       </section>
 
       <div className="profile-groups-summary">
-        <button className="panel profile-summary-tile" onClick={() => onOpenGroups('group-list-managed')} type="button"><span className="eyebrow">GRUPOS GERENCIADOS</span><strong>{groupsManaged.length}</strong><span>Ver lista <Icon name="arrow" size={14} /></span></button>
-        <button className="panel profile-summary-tile" onClick={() => onOpenGroups('group-list-member')} type="button"><span className="eyebrow">GRUPOS COMO JOGADOR</span><strong>{groupsJoined.length}</strong><span>Ver lista <Icon name="arrow" size={14} /></span></button>
+        <button className="panel profile-summary-tile" onClick={() => onOpenGroups('group-list-managed')} type="button">
+          <span className="eyebrow">GERENCIADOS</span>
+          <strong>{groupsManaged.length}</strong>
+          <span>Ver lista <Icon name="chevronRight" size={14} /></span>
+        </button>
+        <button className="panel profile-summary-tile" onClick={() => onOpenGroups('group-list-member')} type="button">
+          <span className="eyebrow">COMO JOGADOR</span>
+          <strong>{groupsJoined.length}</strong>
+          <span>Ver lista <Icon name="chevronRight" size={14} /></span>
+        </button>
       </div>
 
       <section className="panel profile-pwa-card">
         <div>
           <span className="eyebrow">APLICATIVO PWA</span>
-          <h2>{isInstalledPwa ? 'Aplicativo instalado' : 'Instalar no celular ou desktop'}</h2>
+          <h2>{isInstalledPwa ? 'Aplicativo instalado' : 'Instalar no dispositivo'}</h2>
           <p>
-            Conexão atual: <strong>{isOnline ? 'Online' : 'Offline'}</strong>.{' '}
-            {isInstalledPwa
-              ? 'Você já está usando o app instalado.'
-              : 'Adicione à tela inicial para abrir em tela cheia na quadra.'}
+            Conexão: <strong>{isOnline ? 'Online' : 'Offline'}</strong>.{' '}
+            {isInstalledPwa ? 'Modo aplicativo ativo.' : 'Adicione à tela inicial para uso rápido na quadra.'}
           </p>
         </div>
         {!isInstalledPwa && (
@@ -962,76 +1294,8 @@ function ProfilePage({
         )}
       </section>
 
-      <button className="outline-button profile-signout" onClick={onSignOut} type="button">Sair da conta</button>
-    </>
-  )
-}
-
-function GroupWorkspace({
-  page,
-  group,
-  matches,
-  groupPlayerStats,
-  isGroupAdmin,
-  currentUserId,
-  currentUserName,
-  onNavigate,
-  onBack,
-  onCreateMatch,
-  onOpenMatch,
-  onSavePlayer,
-  onDeactivatePlayer,
-  onReactivatePlayer,
-}) {
-  return (
-    <>
-      <div className="group-context-header">
-        <button className="back-link" onClick={onBack} type="button"><Icon name="back" size={17} /> Meus grupos</button>
-        <div className="group-context-title"><span className="group-card-icon"><Icon name="whistle" size={20} /></span><div><span className="eyebrow">{isGroupAdmin ? 'GRUPO QUE VOCÊ GERENCIA' : 'GRUPO QUE VOCÊ FAZ PARTE'}</span><h1>{group.name}</h1><p>{group.weekday} · {group.time}{group.location ? ` · ${group.location}` : ''}</p></div></div>
-        <nav className="group-tabs" aria-label={`Seções do grupo ${group.name}`}>
-          {groupNavigation.map((item) => <button className={page === item.id || (page === 'match-detail' && item.id === 'group-matches') ? 'is-active' : ''} key={item.id} onClick={() => onNavigate(item.id)} type="button"><Icon name={item.icon} size={17} /><span>{item.label}</span></button>)}
-        </nav>
-      </div>
-      {page === 'group-home' && <GroupHome group={group} matches={matches} isAdmin={isGroupAdmin} onNavigate={onNavigate} onCreateMatch={onCreateMatch} />}
-      {page === 'group-matches' && <GroupMatches group={group} matches={matches} isAdmin={isGroupAdmin} onCreateMatch={onCreateMatch} onOpenMatch={onOpenMatch} />}
-      {page === 'group-roster' && (
-        <GroupRoster
-          group={group}
-          matches={matches}
-          groupPlayerStats={groupPlayerStats}
-          isAdmin={isGroupAdmin}
-          currentUserId={currentUserId}
-          currentUserName={currentUserName}
-          onSavePlayer={onSavePlayer}
-          onDeactivatePlayer={onDeactivatePlayer}
-          onReactivatePlayer={onReactivatePlayer}
-        />
-      )}
-      {page === 'group-stats' && <GroupStatistics group={group} matches={matches} groupPlayerStats={groupPlayerStats} />}
-      {page === 'match-detail' && <EmptyState title="Selecione uma partida para ver seu registro." actionLabel="Voltar às partidas" onAction={() => onNavigate('group-matches')} />}
-    </>
-  )
-}
-
-function GroupHome({ group, matches, isAdmin, onNavigate, onCreateMatch }) {
-  const currentSeason = aggregateStatistics(matches)
-  return (
-    <>
-      <PageHeading eyebrow="ESPAÇO DO GRUPO" title="Painel do grupo" description={isAdmin ? 'Gerencie o elenco e registre os encontros do grupo.' : 'Consulte a agenda, o elenco e o histórico deste grupo.'} />
-      <section className="group-home-summary">
-        <article className="panel group-summary-card"><span className="stat-icon purple"><Icon name="users" size={19} /></span><span className="eyebrow">ELENCO ATIVO</span><strong>{group.players.filter((player) => player.active).length}</strong><small>jogadores</small><button onClick={() => onNavigate('group-roster')} type="button">Abrir elenco <Icon name="arrow" size={14} /></button></article>
-        <article className="panel group-summary-card"><span className="stat-icon wine"><Icon name="calendar" size={19} /></span><span className="eyebrow">PARTIDAS</span><strong>{matches.length}</strong><small>{matches.length ? 'registradas' : 'ainda não registradas'}</small><button onClick={() => onNavigate('group-matches')} type="button">Ver histórico <Icon name="arrow" size={14} /></button></article>
-        <article className="panel group-summary-card"><span className="stat-icon lavender"><Icon name="chart" size={19} /></span><span className="eyebrow">FINALIZADAS</span><strong>{currentSeason.finishedMatches}</strong><small>contam nas estatísticas</small><button onClick={() => onNavigate('group-stats')} type="button">Ver estatísticas <Icon name="arrow" size={14} /></button></article>
-      </section>
-      <section className="panel group-schedule-card">
-        <div><span className="eyebrow">BABA RECORRENTE</span><h2>{group.weekday} às {group.time}</h2><p>{group.location || 'Local da quadra ainda não informado.'}</p></div>
-        {isAdmin && <button className="primary-button" onClick={onCreateMatch} type="button"><Icon name="plus" size={17} /> Registrar partida</button>}
-      </section>
-      <section className="panel group-admin-list">
-        <div className="panel-heading"><div><span className="eyebrow">RESPONSÁVEIS</span><h2>Administradores do grupo</h2></div></div>
-        <div className="admin-name-list">{group.adminIds.map((id) => <span className="role-tag role-admin" key={id}>{group.adminNames[id] ?? 'Administrador'}</span>)}</div>
-      </section>
-    </>
+      <button className="danger-button profile-signout" onClick={onSignOut} type="button">Sair da conta</button>
+    </div>
   )
 }
 
@@ -1050,7 +1314,14 @@ function useMatchPeriod(matches) {
 function PeriodFilter({ filter }) {
   return (
     <div className="period-filter" aria-label="Filtrar por período">
-      <label>Período<select aria-label="Período" onChange={(event) => filter.setMode(event.target.value)} value={filter.mode}><option value="all">Geral</option><option value="month">Mês específico</option><option value="date">Data específica</option></select></label>
+      <label>
+        Período
+        <select aria-label="Período" onChange={(event) => filter.setMode(event.target.value)} value={filter.mode}>
+          <option value="all">Geral</option>
+          <option value="month">Mês específico</option>
+          <option value="date">Data específica</option>
+        </select>
+      </label>
       {filter.mode === 'month' && <label>Mês<input aria-label="Mês específico" onChange={(event) => filter.setMonth(event.target.value)} type="month" value={filter.month} /></label>}
       {filter.mode === 'date' && <label>Data<input aria-label="Data específica" onChange={(event) => filter.setDate(event.target.value)} type="date" value={filter.date} /></label>}
     </div>
@@ -1064,31 +1335,56 @@ function getMatchStatusLabel(status) {
   return 'AGENDADA'
 }
 
-function GroupMatches({ group, matches, isAdmin, onCreateMatch, onOpenMatch }) {
+function GroupMatches({ matches, isAdmin, onCreateMatch, onOpenMatch }) {
   const filter = useMatchPeriod(matches)
   const visibleMatches = [...filter.filteredMatches].sort((a, b) => b.date.localeCompare(a.date))
   return (
-    <>
-      <PageHeading eyebrow={`${group.name.toUpperCase()} · HISTÓRICO`} title="Partidas" description="Consulte os jogos e seus registros por período." action={isAdmin && <button className="primary-button" onClick={onCreateMatch} type="button"><Icon name="plus" size={17} /> Registrar partida</button>} />
-      <PeriodFilter filter={filter} />
+    <div className="screen-stack">
+      <div className="screen-toolbar">
+        <PeriodFilter filter={filter} />
+        {isAdmin && (
+          <button className="primary-button" onClick={onCreateMatch} type="button">
+            <Icon name="plus" size={17} /> Nova partida
+          </button>
+        )}
+      </div>
+
       <div className="match-history-list">
         {visibleMatches.map((match) => {
           const goals = match.players.reduce((sum, player) => sum + player.goals, 0)
           const yellowCards = match.players.reduce((sum, player) => sum + player.yellowCards, 0)
           const redCards = match.players.reduce((sum, player) => sum + player.redCards, 0)
           return (
-            <article className="panel history-match-card" key={match.id}>
-              <div className="history-date"><span>{formatDate(match.date, { month: 'short' }).replace('.', '').toUpperCase()}</span><strong>{match.date.slice(-2)}</strong><small>{formatDate(match.date, { weekday: 'short' }).replace('.', '').toUpperCase()}</small></div>
-              <div className="history-match-info"><span className="eyebrow">{getMatchStatusLabel(match.status)}</span><h2>{match.title}</h2><p><Icon name="clock" size={15} /> {match.time}{match.location ? ` · ${match.location}` : ''}</p></div>
-              <div className="history-event-totals"><span><Icon name="goal" size={15} /> {goals}</span><span className="yellow-card-dot">A {yellowCards}</span><span className="red-card-dot">V {redCards}</span></div>
-              <button className="outline-button history-open-button" onClick={() => onOpenMatch(match.id)} type="button">Ver registro <Icon name="arrow" size={15} /></button>
-            </article>
+            <button className="panel history-match-card" key={match.id} onClick={() => onOpenMatch(match.id)} type="button">
+              <div className="history-date">
+                <span>{formatDate(match.date, { month: 'short' }).replace('.', '').toUpperCase()}</span>
+                <strong>{match.date.slice(-2)}</strong>
+                <small>{formatDate(match.date, { weekday: 'short' }).replace('.', '').toUpperCase()}</small>
+              </div>
+              <div className="history-match-info">
+                <span className={`match-mini-status status-${match.status}`}>{getMatchStatusLabel(match.status)}</span>
+                <h2>{match.title}</h2>
+                <p><Icon name="clock" size={14} /> {match.time}{match.location ? ` · ${match.location}` : ''}</p>
+              </div>
+              <div className="history-event-totals">
+                <span><Icon name="goal" size={14} /> {goals}</span>
+                <span className="yellow-card-dot">A {yellowCards}</span>
+                <span className="red-card-dot">V {redCards}</span>
+              </div>
+              <Icon className="menu-chevron" name="chevronRight" size={18} />
+            </button>
           )
         })}
       </div>
-      {visibleMatches.length === 0 && <EmptyState title={filter.mode === 'all' ? 'Nenhuma partida registrada ainda.' : 'Não há partidas nesse período.'} actionLabel={isAdmin && filter.mode === 'all' ? 'Registrar partida' : undefined} onAction={isAdmin && filter.mode === 'all' ? onCreateMatch : undefined} />}
-      <p className="prototype-note">O mesmo grupo pode ter no máximo uma partida por data. Somente partidas finalizadas entram nas estatísticas oficiais.</p>
-    </>
+
+      {visibleMatches.length === 0 && (
+        <EmptyState
+          title={filter.mode === 'all' ? 'Nenhuma partida registrada ainda.' : 'Não há partidas nesse período.'}
+          actionLabel={isAdmin && filter.mode === 'all' ? 'Registrar partida' : undefined}
+          onAction={isAdmin && filter.mode === 'all' ? onCreateMatch : undefined}
+        />
+      )}
+    </div>
   )
 }
 
@@ -1119,11 +1415,20 @@ function MatchDialog({ group, matches, onClose, onCreate }) {
   return (
     <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section aria-labelledby="create-match-title" aria-modal="true" className="create-dialog" role="dialog">
-        <div className="dialog-heading"><div><span className="eyebrow">{group.name.toUpperCase()}</span><h2 id="create-match-title">Registrar partida</h2></div><button aria-label="Fechar" className="dialog-close" onClick={onClose} type="button">×</button></div>
+        <div className="dialog-heading">
+          <div>
+            <span className="eyebrow">{group.name.toUpperCase()}</span>
+            <h2 id="create-match-title">Nova partida</h2>
+          </div>
+          <button aria-label="Fechar" className="dialog-close" onClick={onClose} type="button">×</button>
+        </div>
         <p>Escolha a data do baba e defina a quantidade de times e jogadores de linha.</p>
         <form onSubmit={handleSubmit}>
           <label>Nome<input autoFocus maxLength="60" name="title" placeholder="Baba de domingo" required /></label>
-          <div className="dialog-form-row"><label>Data<input defaultValue={nextSunday} min={today} name="date" onChange={() => setError('')} required type="date" /></label><label>Horário<input defaultValue={group.time} name="time" required type="time" /></label></div>
+          <div className="dialog-form-row">
+            <label>Data<input defaultValue={nextSunday} min={today} name="date" onChange={() => setError('')} required type="date" /></label>
+            <label>Horário<input defaultValue={group.time} name="time" required type="time" /></label>
+          </div>
           <div className="dialog-form-row">
             <label>Quantidade de times
               <select defaultValue="2" name="teamCount">
@@ -1134,7 +1439,10 @@ function MatchDialog({ group, matches, onClose, onCreate }) {
           </div>
           <label>Local<input defaultValue={group.location} maxLength="100" name="location" placeholder="Local da quadra (opcional)" /></label>
           {error && <p className="form-error" role="alert">{error}</p>}
-          <div className="dialog-actions"><button className="cancel-button" onClick={onClose} type="button">Cancelar</button><button className="primary-button" type="submit">Criar partida</button></div>
+          <div className="dialog-actions">
+            <button className="cancel-button" onClick={onClose} type="button">Cancelar</button>
+            <button className="primary-button" type="submit">Criar partida</button>
+          </div>
         </form>
       </section>
     </div>
@@ -1146,7 +1454,6 @@ function MatchDetail({
   group,
   canManage,
   isPlatformAdmin,
-  onBack,
   onSetAttendance,
   onConfirmDraw,
   onRegisterGoal,
@@ -1213,12 +1520,13 @@ function MatchDetail({
   }
 
   return (
-    <>
-      <PageHeading eyebrow={`${group.name.toUpperCase()} · REGISTRO DA PARTIDA`} title={match.title} description={formatDate(match.date)} action={<button className="outline-button" onClick={onBack} type="button"><Icon name="back" size={16} /> Histórico</button>} />
-      <section className="match-detail-banner">
-        <span className={`match-status-pill status-${match.status}`}>{statusLabel}</span>
-        <span><Icon name="clock" size={16} /> {match.time}</span>
-        {match.location && <span><Icon name="pin" size={16} /> {match.location}</span>}
+    <div className="screen-stack">
+      <section className="panel match-detail-banner">
+        <div className="match-detail-meta">
+          <span className={`match-status-pill status-${match.status}`}>{statusLabel}</span>
+          <span><Icon name="clock" size={15} /> {formatDate(match.date, { day: '2-digit', month: 'short' })} · {match.time}</span>
+          {match.location && <span><Icon name="pin" size={15} /> {match.location}</span>}
+        </div>
         {canManage && !isClosed && (
           <div className="match-banner-actions">
             {match.status === 'scheduled' && (
@@ -1230,22 +1538,23 @@ function MatchDetail({
             {match.status === 'scheduled' && (
               <button className="outline-button" onClick={handleFinish} type="button">Finalizar</button>
             )}
-            <button className="reject-button" onClick={() => setConfirmCancelOpen(true)} type="button">Cancelar partida</button>
+            <button className="reject-button" onClick={() => setConfirmCancelOpen(true)} type="button">Cancelar</button>
           </div>
         )}
       </section>
+
       {statusError && <p className="form-error status-validation-error" role="alert">{statusError}</p>}
-      {match.status === 'finished' && <p className="finished-match-note">Partida finalizada. Os gols, presenças e cartões agora entram nas estatísticas oficiais.</p>}
+      {match.status === 'finished' && <p className="finished-match-note">Partida finalizada. Os gols, presenças e cartões entram nas estatísticas oficiais.</p>}
       {match.status === 'cancelled' && <p className="finished-match-note is-cancelled">Partida cancelada. Nenhum evento desta partida entra nas estatísticas oficiais.</p>}
 
       {isPlatformAdmin && !isClosed && (
         <section className="panel match-roster-refresh">
           <div>
             <strong>Jogadores da partida</strong>
-            <p>{missingPlayersCount ? `${missingPlayersCount} jogador${missingPlayersCount === 1 ? '' : 'es'} atual${missingPlayersCount === 1 ? '' : 'is'} do elenco ainda não está${missingPlayersCount === 1 ? '' : 'ão'} nesta partida.` : 'A partida já inclui todos os jogadores ativos do elenco atual.'}</p>
+            <p>{missingPlayersCount ? `${missingPlayersCount} jogador${missingPlayersCount === 1 ? '' : 'es'} do elenco ainda não está${missingPlayersCount === 1 ? '' : 'ão'} nesta partida.` : 'Todos os jogadores ativos já estão nesta partida.'}</p>
           </div>
           <button className="outline-button" disabled={isRefreshingPlayers || missingPlayersCount === 0} onClick={refreshPlayers} type="button">
-            {isRefreshingPlayers ? 'Atualizando...' : 'Atualizar lista com elenco atual'}
+            {isRefreshingPlayers ? 'Atualizando...' : 'Atualizar lista'}
           </button>
         </section>
       )}
@@ -1258,8 +1567,16 @@ function MatchDetail({
       />
 
       <section className="panel match-events-panel">
-        <div className="panel-heading"><div><span className="eyebrow">PRESENÇAS, EQUIPES E EVENTOS</span><h2>Registro por jogador</h2></div><span className="season-label">{match.players.filter((p) => p.attendance).length}/{match.players.length} PRESENTES</span></div>
-        <p className="match-events-instructions">{canManage ? 'Marque a presença dos jogadores antes do sorteio. Durante ou após o jogo, registre gols e cartões individuais para os presentes.' : 'Consulte a equipe, a presença e os eventos registrados nesta partida.'}</p>
+        <div className="panel-heading">
+          <div>
+            <span className="eyebrow">PRESENÇAS, EQUIPES E EVENTOS</span>
+            <h2>Registro por jogador</h2>
+          </div>
+          <span className="season-label">{match.players.filter((p) => p.attendance).length}/{match.players.length} PRESENTES</span>
+        </div>
+        <p className="match-events-instructions">
+          {canManage ? 'Marque a presença dos jogadores antes do sorteio e toque nos controles ao lado para registrar gols e cartões.' : 'Consulte a presença, os times e os eventos registrados nesta partida.'}
+        </p>
         <div className="match-player-list">
           {match.players.map((entry, index) => (
             <MatchEventRow
@@ -1283,7 +1600,7 @@ function MatchDetail({
         <div className="panel-heading">
           <div>
             <span className="eyebrow">AUDITORIA DE EVENTOS</span>
-            <h2>Histórico individual de gols e cartões</h2>
+            <h2>Histórico individual</h2>
           </div>
           <span className="season-label">{timelineEvents.length} REGISTROS</span>
         </div>
@@ -1315,7 +1632,6 @@ function MatchDetail({
         )}
       </section>
 
-      <p className="prototype-note">Gols e cartões são gravados como eventos individuais no banco via RPC. Somente partidas finalizadas entram nas estatísticas oficiais.</p>
       {confirmCancelOpen && (
         <ConfirmDialog
           title="Cancelar esta partida?"
@@ -1326,7 +1642,7 @@ function MatchDetail({
           onConfirm={handleCancelConfirm}
         />
       )}
-    </>
+    </div>
   )
 }
 
@@ -1428,15 +1744,37 @@ function GroupRoster({
   )
 
   return (
-    <>
-      <PageHeading eyebrow={`${group.name.toUpperCase()} · ELENCO`} title="Elenco" description={isAdmin ? 'Administre jogadores, posições, camisas e consulte as estatísticas por período.' : 'Consulte os jogadores, posições e estatísticas registradas por período.'} action={isAdmin && <button className="primary-button" onClick={() => setEditingPlayer({ mode: 'add' })} type="button"><Icon name="plus" size={17} /> Adicionar jogador</button>} />
-      <PeriodFilter filter={filter} />
+    <div className="screen-stack">
+      <div className="screen-toolbar">
+        <PeriodFilter filter={filter} />
+        {isAdmin && (
+          <button className="primary-button" onClick={() => setEditingPlayer({ mode: 'add' })} type="button">
+            <Icon name="plus" size={17} /> Adicionar jogador
+          </button>
+        )}
+      </div>
+
       <section className="panel roster-panel">
         <div className="roster-toolbar">
-          <div><strong>Jogadores</strong><span>{group.players.filter((player) => player.active).length} ativos</span></div>
-          <label className="search-field"><Icon name="search" size={17} /><input aria-label="Buscar jogador" onChange={(event) => setSearch(event.target.value)} placeholder="Buscar no elenco" value={search} /></label>
+          <div>
+            <strong>Elenco ativo</strong>
+            <span>{group.players.filter((player) => player.active).length} jogadores</span>
+          </div>
+          <label className="search-field">
+            <Icon name="search" size={17} />
+            <input aria-label="Buscar jogador" onChange={(event) => setSearch(event.target.value)} placeholder="Buscar jogador..." value={search} />
+          </label>
         </div>
-        <div className="roster-table-heading"><span>JOGADOR</span><span>JOGOS</span><span>GOLS</span><span>AMARELOS</span><span>VERMELHOS</span>{isAdmin && <span>AÇÕES</span>}</div>
+
+        <div className="roster-table-heading">
+          <span>JOGADOR</span>
+          <span>JOGOS</span>
+          <span>GOLS</span>
+          <span>CA</span>
+          <span>CV</span>
+          {isAdmin && <span>AÇÕES</span>}
+        </div>
+
         <div className="roster-stat-list">
           {visiblePlayers.map((player) => {
             const playerStats = stats.get(player.id) ?? getEmptyStatistics()
@@ -1461,8 +1799,8 @@ function GroupRoster({
                 </span>
                 <span aria-label={`${playerStats.matches} partidas`} className="roster-stat-value" data-label="Jogos">{playerStats.matches}</span>
                 <span aria-label={`${playerStats.goals} gols`} className="roster-stat-value" data-label="Gols">{playerStats.goals}</span>
-                <span aria-label={`${playerStats.yellowCards} amarelos`} className="roster-stat-value" data-label="Amarelos">{playerStats.yellowCards}</span>
-                <span aria-label={`${playerStats.redCards} vermelhos`} className="roster-stat-value" data-label="Vermelhos">{playerStats.redCards}</span>
+                <span aria-label={`${playerStats.yellowCards} amarelos`} className="roster-stat-value" data-label="CA">{playerStats.yellowCards}</span>
+                <span aria-label={`${playerStats.redCards} vermelhos`} className="roster-stat-value" data-label="CV">{playerStats.redCards}</span>
                 {isAdmin && (
                   <span className="roster-admin-actions">
                     <button aria-label={`Alterar ${player.name}`} onClick={() => setEditingPlayer({ mode: 'edit', player })} type="button">Editar</button>
@@ -1477,10 +1815,28 @@ function GroupRoster({
           {visiblePlayers.length === 0 && <p className="empty-copy">Nenhum jogador encontrado.</p>}
         </div>
       </section>
-      <p className="prototype-note">Os números usam somente partidas finalizadas no período selecionado. Jogadores removidos ficam inativos; seus registros históricos permanecem.</p>
-      {editingPlayer && <PlayerDialog player={editingPlayer.mode === 'edit' ? editingPlayer.player : null} onClose={() => setEditingPlayer(null)} onSave={async (details) => { const error = await onSavePlayer(details); if (!error) setEditingPlayer(null); return error }} />}
-      {removingPlayer && <ConfirmDialog title={`Remover ${removingPlayer.name} do elenco?`} description="O jogador ficará inativo no grupo. Os registros anteriores de partidas serão preservados." confirmLabel="Remover do elenco" onCancel={() => setRemovingPlayer(null)} onConfirm={() => { onDeactivatePlayer(removingPlayer.id); setRemovingPlayer(null) }} />}
-    </>
+
+      {editingPlayer && (
+        <PlayerDialog
+          player={editingPlayer.mode === 'edit' ? editingPlayer.player : null}
+          onClose={() => setEditingPlayer(null)}
+          onSave={async (details) => {
+            const error = await onSavePlayer(details)
+            if (!error) setEditingPlayer(null)
+            return error
+          }}
+        />
+      )}
+      {removingPlayer && (
+        <ConfirmDialog
+          title={`Remover ${removingPlayer.name} do elenco?`}
+          description="O jogador ficará inativo no grupo. Os registros anteriores de partidas serão preservados."
+          confirmLabel="Remover do elenco"
+          onCancel={() => setRemovingPlayer(null)}
+          onConfirm={() => { onDeactivatePlayer(removingPlayer.id); setRemovingPlayer(null) }}
+        />
+      )}
+    </div>
   )
 }
 
@@ -1506,7 +1862,13 @@ function PlayerDialog({ player, onClose, onSave }) {
   return (
     <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section aria-modal="true" className="create-dialog" role="dialog">
-        <div className="dialog-heading"><div><span className="eyebrow">ELENCO DO GRUPO</span><h2>{player ? 'Editar jogador' : 'Adicionar jogador'}</h2></div><button aria-label="Fechar" className="dialog-close" onClick={onClose} type="button">×</button></div>
+        <div className="dialog-heading">
+          <div>
+            <span className="eyebrow">ELENCO DO GRUPO</span>
+            <h2>{player ? 'Editar jogador' : 'Adicionar jogador'}</h2>
+          </div>
+          <button aria-label="Fechar" className="dialog-close" onClick={onClose} type="button">×</button>
+        </div>
         <form onSubmit={submit}>
           <label>Nome<input autoFocus defaultValue={player?.name ?? ''} maxLength="80" name="name" required /></label>
           <div className="dialog-form-row">
@@ -1537,7 +1899,10 @@ function PlayerDialog({ player, onClose, onSave }) {
             <label>Camisa (opcional)<input defaultValue={player?.shirtNumber ?? ''} max="99" min="1" name="shirtNumber" placeholder="Ex.: 10" type="number" /></label>
           </div>
           {error && <p className="form-error" role="alert">{error}</p>}
-          <div className="dialog-actions"><button className="cancel-button" onClick={onClose} type="button">Cancelar</button><button className="primary-button" type="submit">Salvar</button></div>
+          <div className="dialog-actions">
+            <button className="cancel-button" onClick={onClose} type="button">Cancelar</button>
+            <button className="primary-button" type="submit">Salvar</button>
+          </div>
         </form>
       </section>
     </div>
@@ -1553,29 +1918,52 @@ function GroupStatistics({ group, matches, groupPlayerStats }) {
   const yellowCards = totals.reduce((sum, player) => sum + player.yellowCards, 0)
   const redCards = totals.reduce((sum, player) => sum + player.redCards, 0)
   const topScorers = totals.filter((player) => player.goals > 0).sort((a, b) => b.goals - a.goals)
+
   return (
-    <>
-      <PageHeading eyebrow={`${group.name.toUpperCase()} · DADOS OFICIAIS`} title="Estatísticas" description="Estatísticas do grupo calculadas a partir de partidas finalizadas." />
-      <PeriodFilter filter={filter} />
-      <section className="stats-grid stats-grid-large group-stat-cards">
-        <StatCard icon="calendar" label="Partidas finalizadas" value={summary.finishedMatches} detail="no período selecionado" tone="purple" />
-        <StatCard icon="goal" label="Gols marcados" value={goals} detail="no período selecionado" tone="wine" />
-        <StatCard icon="chart" label="Cartões amarelos" value={yellowCards} detail="no período selecionado" tone="lavender" />
-        <StatCard icon="chart" label="Cartões vermelhos" value={redCards} detail="no período selecionado" tone="dark" />
+    <div className="screen-stack">
+      <div className="screen-toolbar">
+        <PeriodFilter filter={filter} />
+      </div>
+
+      <section className="stats-grid-compact">
+        <article className="panel stat-tile"><small>Partidas finalizadas</small><strong>{summary.finishedMatches}</strong></article>
+        <article className="panel stat-tile"><small>Gols marcados</small><strong>{goals}</strong></article>
+        <article className="panel stat-tile"><small>Cartões amarelos</small><strong>{yellowCards}</strong></article>
+        <article className="panel stat-tile"><small>Cartões vermelhos</small><strong>{redCards}</strong></article>
       </section>
+
       <section className="panel scorers-panel">
-        <div className="panel-heading"><div><span className="eyebrow">ARTILHARIA</span><h2>Gols por jogador</h2></div><span className="season-label">{filter.mode === 'all' ? 'GERAL' : filter.mode === 'month' ? filter.month : formatDate(filter.date, { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase()}</span></div>
+        <div className="panel-heading">
+          <div>
+            <span className="eyebrow">ARTILHARIA</span>
+            <h2>Gols por jogador</h2>
+          </div>
+          <span className="season-label">
+            {filter.mode === 'all' ? 'GERAL' : filter.mode === 'month' ? filter.month : formatDate(filter.date, { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase()}
+          </span>
+        </div>
         {topScorers.length
-          ? topScorers.map((player, index) => <div className="scorer-row" key={player.playerId}><span className="scorer-position">{String(index + 1).padStart(2, '0')}</span><strong>{player.name}</strong><span className="scorer-goals"><b>{player.goals}</b> gols</span></div>)
+          ? topScorers.map((player, index) => (
+            <div className="scorer-row" key={player.playerId}>
+              <span className="scorer-position">{String(index + 1).padStart(2, '0')}</span>
+              <strong>{player.name}</strong>
+              <span className="scorer-goals"><b>{player.goals}</b> gols</span>
+            </div>
+          ))
           : <p className="empty-copy">Nenhum gol registrado em partidas finalizadas neste período.</p>}
       </section>
-      <p className="prototype-note">Registros de partidas agendadas, em andamento ou canceladas não entram nas estatísticas oficiais.</p>
-    </>
+    </div>
   )
 }
 
 function EmptyState({ title, actionLabel, onAction }) {
-  return <section className="panel empty-state"><span className="stat-icon lavender"><Icon name="calendar" size={20} /></span><h2>{title}</h2>{actionLabel && onAction && <button className="outline-button" onClick={onAction} type="button">{actionLabel}</button>}</section>
+  return (
+    <section className="panel empty-state">
+      <span className="menu-icon-wrap"><Icon name="calendar" size={22} /></span>
+      <h2>{title}</h2>
+      {actionLabel && onAction && <button className="primary-button" onClick={onAction} type="button">{actionLabel}</button>}
+    </section>
+  )
 }
 
 function GroupRequestDialog({ isPlatformAdmin, onClose, onSubmit }) {
@@ -1583,20 +1971,48 @@ function GroupRequestDialog({ isPlatformAdmin, onClose, onSubmit }) {
   async function submit(event) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    const message = await onSubmit({ name: data.get('name').trim(), weekday: data.get('weekday'), time: data.get('time'), location: data.get('location').trim() })
+    const message = await onSubmit({
+      name: data.get('name').trim(),
+      weekday: data.get('weekday'),
+      time: data.get('time'),
+      location: data.get('location').trim(),
+    })
     if (message) setError(message)
   }
   return (
     <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section aria-labelledby="request-group-title" aria-modal="true" className="create-dialog" role="dialog">
-        <div className="dialog-heading"><div><span className="eyebrow">{isPlatformAdmin ? 'ADMINISTRADOR GLOBAL' : 'PEDIDO PARA O ADMINISTRADOR GLOBAL'}</span><h2 id="request-group-title">{isPlatformAdmin ? 'Criar novo grupo' : 'Solicitar novo grupo'}</h2></div><button aria-label="Fechar" className="dialog-close" onClick={onClose} type="button">×</button></div>
+        <div className="dialog-heading">
+          <div>
+            <span className="eyebrow">{isPlatformAdmin ? 'ADMINISTRADOR GLOBAL' : 'PEDIDO PARA O ADMINISTRADOR GLOBAL'}</span>
+            <h2 id="request-group-title">{isPlatformAdmin ? 'Criar novo grupo' : 'Solicitar novo grupo'}</h2>
+          </div>
+          <button aria-label="Fechar" className="dialog-close" onClick={onClose} type="button">×</button>
+        </div>
         <p>{isPlatformAdmin ? 'O grupo será criado imediatamente e você será seu administrador e jogador.' : 'O grupo só será criado depois de aprovado pelo administrador global.'}</p>
         <form onSubmit={submit}>
           <label>Nome do grupo<input autoFocus maxLength="80" name="name" placeholder="Ex.: Baba do Parque" required /></label>
-          <div className="dialog-form-row"><label>Dia<select defaultValue="Todo domingo" name="weekday"><option>Todo domingo</option><option>Toda segunda-feira</option><option>Toda terça-feira</option><option>Toda quarta-feira</option><option>Toda quinta-feira</option><option>Toda sexta-feira</option><option>Todo sábado</option><option>Data variável</option></select></label><label>Horário<input defaultValue="06:30" name="time" required type="time" /></label></div>
+          <div className="dialog-form-row">
+            <label>Dia
+              <select defaultValue="Todo domingo" name="weekday">
+                <option>Todo domingo</option>
+                <option>Toda segunda-feira</option>
+                <option>Toda terça-feira</option>
+                <option>Toda quarta-feira</option>
+                <option>Toda quinta-feira</option>
+                <option>Toda sexta-feira</option>
+                <option>Todo sábado</option>
+                <option>Data variável</option>
+              </select>
+            </label>
+            <label>Horário<input defaultValue="06:30" name="time" required type="time" /></label>
+          </div>
           <label>Local<input maxLength="100" name="location" placeholder="Opcional" /></label>
           {error && <p className="form-error" role="alert">{error}</p>}
-          <div className="dialog-actions"><button className="cancel-button" onClick={onClose} type="button">Cancelar</button><button className="primary-button" type="submit">{isPlatformAdmin ? 'Criar grupo' : 'Enviar solicitação'}</button></div>
+          <div className="dialog-actions">
+            <button className="cancel-button" onClick={onClose} type="button">Cancelar</button>
+            <button className="primary-button" type="submit">{isPlatformAdmin ? 'Criar grupo' : 'Enviar solicitação'}</button>
+          </div>
         </form>
       </section>
     </div>
@@ -1607,10 +2023,19 @@ function ConfirmDialog({ title, description, confirmLabel, error, onCancel, onCo
   return (
     <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel() }}>
       <section aria-modal="true" className="create-dialog" role="dialog">
-        <div className="dialog-heading"><div><span className="eyebrow">CONFIRMAR AÇÃO</span><h2>{title}</h2></div><button aria-label="Fechar" className="dialog-close" onClick={onCancel} type="button">×</button></div>
+        <div className="dialog-heading">
+          <div>
+            <span className="eyebrow">CONFIRMAR AÇÃO</span>
+            <h2>{title}</h2>
+          </div>
+          <button aria-label="Fechar" className="dialog-close" onClick={onCancel} type="button">×</button>
+        </div>
         <p>{description}</p>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="dialog-actions"><button className="cancel-button" onClick={onCancel} type="button">Cancelar</button><button className="danger-button" onClick={onConfirm} type="button">{confirmLabel}</button></div>
+        <div className="dialog-actions">
+          <button className="cancel-button" onClick={onCancel} type="button">Cancelar</button>
+          <button className="danger-button" onClick={onConfirm} type="button">{confirmLabel}</button>
+        </div>
       </section>
     </div>
   )
